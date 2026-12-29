@@ -84,6 +84,30 @@
     return s;
   }
 
+  function renderReadableParagraphs(text, className = "") {
+    const raw = String(text ?? "").trim();
+    if (!raw) return "";
+    const cls = className ? ` class="${className}"` : "";
+    let blocks = raw
+      .split(/\n{2,}/)
+      .map((b) => b.trim())
+      .filter(Boolean);
+    if (blocks.length === 1 && blocks[0].length > 110) {
+      const sentences = blocks[0]
+        .split(/(?<=[.!?])\s+(?=[가-힣A-Za-z0-9'"(])/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (sentences.length >= 3) {
+        const grouped = [];
+        for (let i = 0; i < sentences.length; i += 2) {
+          grouped.push(sentences.slice(i, i + 2).join(" "));
+        }
+        blocks = grouped;
+      }
+    }
+    return blocks.map((b) => `<p${cls}>${escapeHtml(b)}</p>`).join("");
+  }
+
   function renderImage(imageUrl, alt) {
     const clean = safeUrl(imageUrl);
     if (!clean) return FALLBACK_HTML;
@@ -379,7 +403,7 @@
           </div>
         </div>
 
-        <p class="pick-rationale">${escapeHtml(pick.why_picked || "")}</p>
+        <div class="pick-rationale-wrap">${renderReadableParagraphs(pick.why_picked || "", "pick-rationale")}</div>
 
         <div class="points-grid">
           <div class="points-col pros">

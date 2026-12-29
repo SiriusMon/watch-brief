@@ -1,43 +1,49 @@
 /*
- * Daangn SEED Design System (V3) Structure + Gemini Blue Key Color System
- * Flat crisp canvas, hairline strokes, Pretendard typography, Gemini Blue accent & cool slate neutrals.
+ * SIRIUS BLUE — Personal Brand Color System on SEED V3 Flat Architecture
+ * Light Mode: Paper White (#F8F7F2) · Ink Black (#10121A) · Sirius Blue (#304BDE)
+ * Dark Mode:  Ink Black (#10121A)   · Paper White (#F8F7F2) · Sirius Light (#7189FF)
  */
 
 :root,
 [data-seed-color-mode="light"] {
-  /* Palette: Gemini Blue + Cool Slate Neutrals */
-  --seed-color-palette-brand-600: #1a73e8;
-  --seed-color-palette-brand-700: #1557b0;
-  --seed-color-palette-brand-500: #4285f4;
-  --seed-color-palette-brand-100: #e8f0fe;
-  --seed-color-palette-gray-00: #ffffff;
-  --seed-color-palette-gray-100: #f6f8fc;
-  --seed-color-palette-gray-200: #eff3f8;
-  --seed-color-palette-gray-300: #e2e8f0;
-  --seed-color-palette-gray-400: #d8e0ec;
-  --seed-color-palette-gray-600: #7c8698;
-  --seed-color-palette-gray-700: #475569;
-  --seed-color-palette-gray-900: #1e293b;
-  --seed-color-palette-gray-1000: #111827;
+  /* SIRIUS BLUE Palette */
+  --sirius-blue-deep: #14278f;
+  --sirius-blue-dark: #2038bc;
+  --sirius-blue-primary: #304bde;
+  --sirius-blue-hover: #4963ef;
+  --sirius-blue-light: #7189ff;
+  --sirius-blue-soft: #b8c5ff;
+  --sirius-blue-pale: #e9edff;
+  --sirius-blue-bg: #f5f7ff;
+
+  /* Sub Colors */
+  --sirius-paper-white: #f8f7f2;
+  --sirius-silver-grey: #d9dadf;
+  --sirius-ink-black: #10121a;
 
   /* Semantic Roles */
-  --seed-color-bg-layer-default: var(--seed-color-palette-gray-00);
-  --seed-color-bg-layer-basement: var(--seed-color-palette-gray-100);
-  --seed-color-bg-neutral-weak: var(--seed-color-palette-gray-200);
-  --seed-color-bg-neutral-weak-pressed: var(--seed-color-palette-gray-300);
-  --seed-color-bg-neutral-inverted: var(--seed-color-palette-gray-1000);
-  --seed-color-bg-brand-solid: var(--seed-color-palette-brand-600);
-  --seed-color-bg-brand-solid-pressed: var(--seed-color-palette-brand-700);
-  --seed-color-bg-brand-weak: var(--seed-color-palette-brand-100);
+  --seed-color-bg-layer-default: var(--sirius-paper-white);
+  --seed-color-bg-layer-elevated: #ffffff;
+  --seed-color-bg-layer-basement: #efeee8;
+  --seed-color-bg-neutral-weak: #eeede7;
+  --seed-color-bg-neutral-weak-pressed: #e5e4dd;
+  --seed-color-bg-neutral-inverted: var(--sirius-ink-black);
+  --seed-color-bg-brand-solid: var(--sirius-blue-primary);
+  --seed-color-bg-brand-solid-hover: var(--sirius-blue-hover);
+  --seed-color-bg-brand-solid-pressed: var(--sirius-blue-dark);
+  --seed-color-bg-brand-weak: var(--sirius-blue-pale);
+  --seed-color-bg-brand-tint: var(--sirius-blue-bg);
 
-  --seed-color-fg-neutral: var(--seed-color-palette-gray-1000);
-  --seed-color-fg-neutral-muted: var(--seed-color-palette-gray-700);
-  --seed-color-fg-neutral-subtle: var(--seed-color-palette-gray-600);
-  --seed-color-fg-neutral-inverted: var(--seed-color-palette-gray-00);
-  --seed-color-fg-brand: var(--seed-color-palette-brand-600);
+  --seed-color-fg-neutral: var(--sirius-ink-black);
+  --seed-color-fg-neutral-muted: #404452;
+  --seed-color-fg-neutral-subtle: #6e7385;
+  --seed-color-fg-neutral-inverted: var(--sirius-paper-white);
+  --seed-color-fg-brand: var(--sirius-blue-primary);
+  --seed-color-fg-brand-deep: var(--sirius-blue-deep);
 
-  --seed-color-stroke-neutral-muted: rgba(15, 23, 42, 0.08);
-  --seed-color-stroke-neutral-weak: var(--seed-color-palette-gray-400);
+  --seed-color-stroke-neutral-muted: rgba(16, 18, 26, 0.09);
+  --seed-color-stroke-neutral-weak: var(--sirius-silver-grey);
+  --seed-color-stroke-brand-soft: var(--sirius-blue-soft);
 
   /* Radius & Dimension */
   --seed-radius-r1-5: 6px;
@@ -48,23 +54,28 @@
 }
 
 [data-seed-color-mode="dark"] {
-  --seed-color-bg-layer-default: #13151a;
-  --seed-color-bg-layer-basement: #0d0f13;
-  --seed-color-bg-neutral-weak: #1e222b;
-  --seed-color-bg-neutral-weak-pressed: #272c38;
-  --seed-color-bg-neutral-inverted: #e8eef8;
-  --seed-color-bg-brand-solid: #4c8df6;
-  --seed-color-bg-brand-solid-pressed: #6ba1f8;
-  --seed-color-bg-brand-weak: rgba(76, 141, 246, 0.16);
+  --seed-color-bg-layer-default: #10121a;
+  --seed-color-bg-layer-elevated: #171a26;
+  --seed-color-bg-layer-basement: #0a0c12;
+  --seed-color-bg-neutral-weak: #1b1f2e;
+  --seed-color-bg-neutral-weak-pressed: #252a3d;
+  --seed-color-bg-neutral-inverted: #f8f7f2;
+  --seed-color-bg-brand-solid: #7189ff;
+  --seed-color-bg-brand-solid-hover: #8aa0ff;
+  --seed-color-bg-brand-solid-pressed: #4963ef;
+  --seed-color-bg-brand-weak: rgba(113, 137, 255, 0.16);
+  --seed-color-bg-brand-tint: rgba(113, 137, 255, 0.09);
 
-  --seed-color-fg-neutral: #f1f4f9;
-  --seed-color-fg-neutral-muted: #b4becd;
-  --seed-color-fg-neutral-subtle: #7e8899;
-  --seed-color-fg-neutral-inverted: #13151a;
-  --seed-color-fg-brand: #669df6;
+  --seed-color-fg-neutral: #f8f7f2;
+  --seed-color-fg-neutral-muted: #c2c5d1;
+  --seed-color-fg-neutral-subtle: #888ea3;
+  --seed-color-fg-neutral-inverted: #10121a;
+  --seed-color-fg-brand: #7189ff;
+  --seed-color-fg-brand-deep: #b8c5ff;
 
-  --seed-color-stroke-neutral-muted: rgba(226, 232, 240, 0.09);
-  --seed-color-stroke-neutral-weak: #2e3544;
+  --seed-color-stroke-neutral-muted: rgba(248, 247, 242, 0.1);
+  --seed-color-stroke-neutral-weak: #2b3042;
+  --seed-color-stroke-brand-soft: rgba(184, 197, 255, 0.3);
 }
 
 * {
@@ -105,7 +116,8 @@ select {
   top: 0;
   z-index: 40;
   height: 56px;
-  background: var(--seed-color-bg-layer-default);
+  background: color-mix(in srgb, var(--seed-color-bg-layer-default) 92%, transparent);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--seed-color-stroke-neutral-muted);
 }
 
@@ -141,7 +153,7 @@ select {
   width: 8px;
   height: 8px;
   border-radius: var(--seed-radius-full);
-  background: linear-gradient(135deg, #4285f4 0%, #1a73e8 100%);
+  background: var(--seed-color-fg-brand);
   flex-shrink: 0;
 }
 
@@ -269,12 +281,13 @@ select {
   width: 100%;
   height: 36px;
   padding: 0 12px;
-  border: none;
+  border: 1px solid var(--seed-color-stroke-neutral-weak);
   border-radius: var(--seed-radius-r2-5);
-  background: var(--seed-color-bg-neutral-weak);
+  background: var(--seed-color-bg-layer-elevated);
   color: var(--seed-color-fg-neutral);
   font-size: 13px;
   outline: none;
+  transition: border-color 0.15s;
 }
 
 .rail-search input::placeholder,
@@ -284,7 +297,7 @@ select {
 
 .rail-search input:focus,
 .seed-search:focus {
-  box-shadow: 0 0 0 1.5px var(--seed-color-fg-neutral);
+  border-color: var(--seed-color-fg-brand);
 }
 
 .date-list {
@@ -314,7 +327,7 @@ select {
 }
 
 .date-item.active {
-  background: var(--seed-color-bg-neutral-weak);
+  background: var(--seed-color-bg-brand-weak);
 }
 
 .date-item-top {
@@ -390,7 +403,7 @@ select {
 
 /* Main Feed */
 .main-feed {
-  max-width: 740px;
+  max-width: 680px;
   width: 100%;
 }
 
@@ -447,7 +460,7 @@ select {
 }
 
 .section-block + .section-block {
-  border-top: 8px solid var(--seed-color-bg-layer-basement);
+  border-top: 1px solid var(--seed-color-stroke-neutral-weak);
 }
 
 .section-top {
@@ -596,11 +609,21 @@ select {
   overflow-wrap: anywhere;
 }
 
+.pick-rationale-wrap {
+  margin: 0 0 22px;
+}
+
 .pick-rationale {
-  margin: 0 0 18px;
+  margin: 0;
   font-size: 15px;
-  line-height: 1.72;
+  line-height: 1.85;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
   color: var(--seed-color-fg-neutral);
+}
+
+.pick-rationale + .pick-rationale {
+  margin-top: 12px;
 }
 
 /* Clean Typographic Pros / Cons (Zero Pastel Boxes) */
@@ -681,8 +704,12 @@ select {
   transition: background 0.15s;
 }
 
+[data-seed-color-mode="dark"] .action-btn {
+  color: #10121a;
+}
+
 .action-btn:hover {
-  background: var(--seed-color-bg-brand-solid-pressed);
+  background: var(--seed-color-bg-brand-solid-hover);
 }
 
 /* SEED FilterChips */
@@ -697,23 +724,28 @@ select {
   padding: 0 13px;
   border-radius: var(--seed-radius-full);
   border: 1px solid var(--seed-color-stroke-neutral-weak);
-  background: var(--seed-color-bg-layer-default);
+  background: var(--seed-color-bg-layer-elevated);
   color: var(--seed-color-fg-neutral-muted);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.14s, color 0.14s, border-color 0.14s;
 }
 
 .filter-chip:hover {
-  background: var(--seed-color-bg-neutral-weak);
-  color: var(--seed-color-fg-neutral);
+  background: var(--seed-color-bg-brand-weak);
+  border-color: var(--seed-color-stroke-brand-soft);
+  color: var(--seed-color-fg-brand);
 }
 
 .filter-chip.active {
-  background: var(--seed-color-bg-neutral-inverted);
-  border-color: var(--seed-color-bg-neutral-inverted);
-  color: var(--seed-color-fg-neutral-inverted);
+  background: var(--seed-color-bg-brand-solid);
+  border-color: var(--seed-color-bg-brand-solid);
+  color: #ffffff;
+}
+
+[data-seed-color-mode="dark"] .filter-chip.active {
+  color: #10121a;
 }
 
 /* Daangn-Style Horizontal Release Feed List */
@@ -726,10 +758,10 @@ select {
   display: grid;
   grid-template-columns: 148px minmax(0, 1fr);
   gap: 18px;
-  padding: 18px 8px;
-  margin: 0 -8px;
+  padding: 18px 10px;
+  margin: 0 -10px;
   border-bottom: 1px solid var(--seed-color-stroke-neutral-muted);
-  border-radius: var(--seed-radius-r2);
+  border-radius: var(--seed-radius-r2-5);
   transition: background 0.12s;
   align-items: start;
 }
@@ -739,7 +771,7 @@ select {
 }
 
 .release-row:hover {
-  background: var(--seed-color-bg-layer-basement);
+  background: var(--seed-color-bg-brand-tint);
 }
 
 .release-thumb {
