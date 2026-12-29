@@ -1,4 +1,16 @@
 {
-  "seen_urls": [],
-  "picked_models": []
+  "seen_urls": [
+    "https://monochrome-watches.com/the-best-pilot-and-military-watches-of-2026",
+    "https://www.ablogtowatch.com/hands-on-jack-mason-pursuit-pro-is-a-rugged-multi-purpose-tool-watch",
+    "https://microbrandwatchworld.com/reviews/project-butters-jump-hour-review",
+    "https://twobrokewatchsnobs.com/favorite-new-affordable-watches-smaller-wrists-2026",
+    "https://timeandtidewatches.com/andrews-most-worn-watches-2026"
+  ],
+  "picked_models": [
+    {
+      "date": "2026-12-29",
+      "key": "tudorranger36mm",
+      "label": "Tudor Ranger 36mm"
+    }
+  ]
 }
