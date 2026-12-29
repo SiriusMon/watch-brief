@@ -1,0 +1,55 @@
+name: Daily Watch Brief
+
+on:
+  schedule:
+    # Sun-Thu 22:45 UTC = Mon-Fri 07:45 KST (arrives fresh before 08:00 KST)
+    - cron: "45 22 * * 0-4"
+  workflow_dispatch:
+    inputs:
+      lookback_hours:
+        description: "수집할 과거 시간 (비워두면 평일 36h, 월요일 84h 자동 적용)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  generate-brief:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fetch RSS & curate daily watch brief
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: |
+          if [ -n "${{ github.event.inputs.lookback_hours }}" ]; then
+            python scripts/generate_brief.py --hours "${{ github.event.inputs.lookback_hours }}"
+          else
+            python scripts/generate_brief.py
+          fi
+
+      - name: Commit and push updated archive
+        run: |
+          git config user.name "watch-brief-bot"
+          git config user.email "watch-brief-bot@users.noreply.github.com"
+          git add docs/data/
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          DATE_KST=$(TZ=Asia/Seoul date +"%Y-%m-%d")
+          git commit -m "chore: publish watch brief for ${DATE_KST}"
+          git push

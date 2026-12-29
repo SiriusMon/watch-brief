@@ -1,0 +1,68 @@
+[
+  {
+    "name": "Worn & Wound",
+    "url": "https://wornandwound.com/feed/",
+    "tier": "microbrand",
+    "description": "마이크로브랜드, 툴워치, 실용적 엔트리~미드레인지 시계 강점"
+  },
+  {
+    "name": "Monochrome Watches",
+    "url": "https://monochrome-watches.com/feed/",
+    "tier": "major",
+    "description": "메이저·인디 신제품 스펙과 핸즈온 리뷰"
+  },
+  {
+    "name": "Fratello Watches",
+    "url": "https://www.fratellowatches.com/feed/",
+    "tier": "major",
+    "description": "메이저부터 마이크로브랜드·빈티지 감성까지 폭넓은 신제품 커버"
+  },
+  {
+    "name": "aBlogtoWatch",
+    "url": "https://www.ablogtowatch.com/feed/",
+    "tier": "major",
+    "description": "글로벌 신제품 발표 속보 및 마이크로브랜드 소개"
+  },
+  {
+    "name": "Time+Tide Watches",
+    "url": "https://timeandtidewatches.com/feed/",
+    "tier": "major",
+    "description": "트렌디한 신제품 및 합리적 가격대 시계 큐레이션"
+  },
+  {
+    "name": "Hodinkee",
+    "url": "https://www.hodinkee.com/articles.rss",
+    "tier": "major",
+    "description": "대표 글로벌 워치 매거진"
+  },
+  {
+    "name": "The Time Bum",
+    "url": "https://www.thetimebum.com/feed/",
+    "tier": "microbrand",
+    "description": "마이크로브랜드·어포더블 워치 전문 리뷰"
+  },
+  {
+    "name": "WatchGecko",
+    "url": "https://www.watchgecko.com/blogs/magazine.atom",
+    "tier": "microbrand",
+    "description": "툴·다이버·마이크로브랜드 중심 매거진"
+  },
+  {
+    "name": "Watch Clicker",
+    "url": "https://watchclicker.com/feed/",
+    "tier": "microbrand",
+    "description": "마이크로브랜드 신제품 및 실착 리뷰"
+  },
+  {
+    "name": "Microbrand Watch World",
+    "url": "https://microbrandwatchworld.com/feed/",
+    "tier": "microbrand",
+    "description": "마이크로브랜드 신작 및 펀딩 소식 전문"
+  },
+  {
+    "name": "Two Broke Watch Snobs",
+    "url": "https://twobrokewatchsnobs.com/feed/",
+    "tier": "microbrand",
+    "description": "엔트리·마이크로브랜드 애호가 시각의 리뷰"
+  }
+]

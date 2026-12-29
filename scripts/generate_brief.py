@@ -1,0 +1,676 @@
+#!/usr/bin/env python3
+"""
+Daily Watch Brief Generator
+Fetches watch & microbrand RSS feeds, filters candidates, calls Gemini API
+to curate a Korean watch newsletter issue + Pick of the Day, and writes
+structured JSON files under docs/data/ for the static archive web app.
+"""
+
+from __future__ import annotations
+
+import argparse
+import calendar
+import json
+import os
+import re
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import feedparser
+import requests
+from bs4 import BeautifulSoup
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = ROOT_DIR / "scripts"
+DATA_DIR = ROOT_DIR / "docs" / "data"
+ISSUES_DIR = DATA_DIR / "issues"
+SOURCES_FILE = SCRIPTS_DIR / "sources.json"
+PREFERENCES_FILE = SCRIPTS_DIR / "preferences.md"
+INDEX_FILE = DATA_DIR / "index.json"
+HISTORY_FILE = DATA_DIR / "history.json"
+
+KST = timezone(timedelta(hours=9))
+DAY_NAMES_KO = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"]
+
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/131.0.0.0 Safari/537.36 WatchBriefBot/1.0"
+)
+
+DEFAULT_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+]
+
+
+def load_json(path: Path, default: Any) -> Any:
+    if not path.exists():
+        return default
+    with path.open("r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+
+
+def clean_html_text(raw_html: str, max_len: int = 550) -> str:
+    if not raw_html:
+        return ""
+    soup = BeautifulSoup(raw_html, "html.parser")
+    for tag in soup(["script", "style", "noscript"]):
+        tag.decompose()
+    text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
+    if len(text) > max_len:
+        text = text[: max_len - 1].rstrip() + "…"
+    return text
+
+
+def is_valid_image_url(url: str) -> bool:
+    if not url or not url.startswith(("http://", "https://")):
+        return False
+    lower = url.lower()
+    skip_tokens = ("gravatar", "pixel", "tracking", "1x1", "spacer", "logo-small", ".svg")
+    return not any(tok in lower for tok in skip_tokens)
+
+
+def fetch_og_image(page_url: str) -> str:
+    """Best-effort OpenGraph / Twitter image lookup for final selected items lacking RSS thumbnails."""
+    if not page_url:
+        return ""
+    try:
+        resp = requests.get(page_url, headers={"User-Agent": USER_AGENT}, timeout=8)
+        resp.raise_for_status()
+        soup = BeautifulSoup(resp.text[:80000], "html.parser")
+        for attr_name, attr_val in (
+            ("property", "og:image"),
+            ("name", "twitter:image"),
+            ("property", "og:image:secure_url"),
+        ):
+            tag = soup.find("meta", attrs={attr_name: attr_val})
+            if tag and tag.get("content"):
+                candidate = tag["content"].strip()
+                if is_valid_image_url(candidate):
+                    return candidate
+    except Exception:
+        pass
+    return ""
+
+
+def enrich_missing_images(curated: dict[str, Any]) -> None:
+    items = [curated.get("pick_of_the_day")] + list(curated.get("releases") or [])
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if not is_valid_image_url(item.get("image_url", "")):
+            og = fetch_og_image(item.get("source_url", ""))
+            if og:
+                item["image_url"] = og
+
+
+def extract_image_url(entry: Any) -> str:
+    # 1. media:content / media:thumbnail
+    for field in ("media_content", "media_thumbnail"):
+        items = entry.get(field) or []
+        for item in items:
+            url = item.get("url", "")
+            if is_valid_image_url(url):
+                return url
+
+    # 2. enclosures / links with image type
+    for link in entry.get("links") or []:
+        if str(link.get("type", "")).startswith("image/"):
+            href = link.get("href", "")
+            if is_valid_image_url(href):
+                return href
+
+    # 3. <img> inside content or summary HTML
+    html_blobs = []
+    for content_item in entry.get("content") or []:
+        html_blobs.append(content_item.get("value", ""))
+    html_blobs.append(entry.get("summary", ""))
+
+    for blob in html_blobs:
+        if not blob or "<img" not in blob:
+            continue
+        soup = BeautifulSoup(blob, "html.parser")
+        for img in soup.find_all("img"):
+            for attr in ("src", "data-src", "data-lazy-src"):
+                candidate = (img.get(attr) or "").strip()
+                if is_valid_image_url(candidate):
+                    return candidate
+    return ""
+
+
+def parse_entry_datetime(entry: Any) -> datetime | None:
+    for key in ("published_parsed", "updated_parsed"):
+        parsed = entry.get(key)
+        if parsed:
+            try:
+                ts = calendar.timegm(parsed)
+                return datetime.fromtimestamp(ts, tz=timezone.utc)
+            except Exception:
+                continue
+    return None
+
+
+def normalize_url(url: str) -> str:
+    if not url:
+        return ""
+    parsed = urlparse(url.strip())
+    clean_path = parsed.path.rstrip("/")
+    return f"{parsed.scheme}://{parsed.netloc}{clean_path}".lower()
+
+
+def normalize_model_key(brand: str, model: str) -> str:
+    raw = f"{brand} {model}".lower()
+    return re.sub(r"[^a-z0-9가-힣]+", "", raw)
+
+
+def fetch_feed_articles(
+    sources: list[dict[str, Any]],
+    lookback_hours: int,
+    seen_urls: set[str],
+) -> tuple[list[dict[str, Any]], int]:
+    now_utc = datetime.now(timezone.utc)
+    cutoff = now_utc - timedelta(hours=lookback_hours)
+    fallback_cutoff = now_utc - timedelta(hours=max(lookback_hours * 2, 96))
+
+    primary_articles: list[dict[str, Any]] = []
+    fallback_articles: list[dict[str, Any]] = []
+    ok_sources = 0
+
+    session = requests.Session()
+    session.headers.update({"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"})
+
+    for source in sources:
+        name = source["name"]
+        url = source["url"]
+        tier = source.get("tier", "major")
+        try:
+            resp = session.get(url, timeout=18)
+            resp.raise_for_status()
+            parsed = feedparser.parse(resp.content)
+            entries = parsed.entries or []
+            if not entries:
+                print(f"[WARN] {name}: 0 entries returned", file=sys.stderr)
+                continue
+            ok_sources += 1
+            print(f"[OK] {name} ({tier}): {len(entries)} entries fetched")
+        except Exception as exc:
+            print(f"[WARN] Failed to fetch {name} ({url}): {exc}", file=sys.stderr)
+            continue
+
+        for entry in entries[:25]:
+            link = (entry.get("link") or "").strip()
+            title = clean_html_text(entry.get("title") or "", max_len=200)
+            if not link or not title:
+                continue
+
+            norm_link = normalize_url(link)
+            if norm_link in seen_urls:
+                continue
+
+            published_dt = parse_entry_datetime(entry)
+            if published_dt and published_dt < fallback_cutoff:
+                continue
+
+            summary_raw = ""
+            if entry.get("content"):
+                summary_raw = entry["content"][0].get("value", "")
+            if not summary_raw:
+                summary_raw = entry.get("summary", "") or entry.get("description", "")
+
+            article = {
+                "title": title,
+                "url": link,
+                "source_name": name,
+                "tier": tier,
+                "published_kst": (
+                    published_dt.astimezone(KST).strftime("%Y-%m-%d %H:%M")
+                    if published_dt
+                    else "최근"
+                ),
+                "published_ts": published_dt.timestamp() if published_dt else now_utc.timestamp(),
+                "summary": clean_html_text(summary_raw, max_len=650),
+                "image_url": extract_image_url(entry),
+            }
+
+            if published_dt is None or published_dt >= cutoff:
+                primary_articles.append(article)
+            else:
+                fallback_articles.append(article)
+
+    # Deduplicate by normalized URL across feeds
+    def dedup(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        seen: set[str] = set()
+        out: list[dict[str, Any]] = []
+        for item in sorted(items, key=lambda x: x["published_ts"], reverse=True):
+            key = normalize_url(item["url"])
+            if key not in seen:
+                seen.add(key)
+                out.append(item)
+        return out
+
+    primary = dedup(primary_articles)
+    fallback = dedup(fallback_articles)
+
+    # Ensure balanced coverage (at least 18 candidates if available)
+    combined = primary
+    if len(combined) < 18:
+        existing_keys = {normalize_url(a["url"]) for a in combined}
+        for item in fallback:
+            if normalize_url(item["url"]) not in existing_keys:
+                combined.append(item)
+            if len(combined) >= 28:
+                break
+
+    # Prioritize balanced mix of microbrand and major sources, max 45 candidates
+    micros = [a for a in combined if a["tier"] == "microbrand"][:22]
+    majors = [a for a in combined if a["tier"] != "microbrand"][:23]
+    final_list = sorted(micros + majors, key=lambda x: x["published_ts"], reverse=True)
+    return final_list, ok_sources
+
+
+def build_gemini_prompt(
+    today_kst: datetime,
+    preferences_text: str,
+    recent_picks: list[str],
+    candidates: list[dict[str, Any]],
+) -> str:
+    date_str = today_kst.strftime("%Y-%m-%d")
+    day_ko = DAY_NAMES_KO[today_kst.weekday()]
+    recent_picks_block = "\n".join(f"- {p}" for p in recent_picks[-45:]) or "- (아직 없음)"
+
+    compact_candidates = [
+        {
+            "id": idx + 1,
+            "source_name": c["source_name"],
+            "tier": c["tier"],
+            "published_kst": c["published_kst"],
+            "title": c["title"],
+            "url": c["url"],
+            "image_url": c["image_url"],
+            "summary": c["summary"],
+        }
+        for idx, c in enumerate(candidates)
+    ]
+
+    return f"""당신은 시계 애호가를 위한 개인 일간 워치 매거진 'Daily Watch Brief'의 수석 에디터입니다.
+오늘은 {date_str} ({day_ko})입니다.
+
+아래 [독자 취향 프로필]과 [최근 이미 추천한 시계 목록]을 철저히 반영해, [수집된 기사 후보] 중에서 오늘 아침 읽을 만한 시계 신제품/주요 소식과 '오늘의 추천 시계 1개'를 큐레이션해 주세요.
+
+[독자 취향 프로필]
+{preferences_text}
+
+[최근 이미 추천한 시계 목록 (중복 추천 절대 금지)]
+{recent_picks_block}
+
+[큐레이션 핵심 규칙]
+1. 반드시 [수집된 기사 후보]에 실제로 존재하는 시계/기사만 사용하세요. 절대 없는 모델이나 URL을 지어내지 마세요.
+2. 정통 파일럿 워치(Flieger Type A/B 등)는 신제품 목록과 오늘의 추천에서 제외하세요.
+3. 예산 1,000만 원 이하, 케이스 직경 41mm 이하(쿠션 케이스 등 특수·아이코닉 모델은 최대 43mm) 기준을 엄격히 적용하세요.
+   - 특히 'pick_of_the_day'는 반드시 1,000만 원 이하 & 사이즈 기준을 충족하며, 독자의 롤렉스 익스플로러 취향(단정한 비율, 실용성, 완성도, GADA/툴/다이버/크로노/스포츠스틸/드레스 등)에 가장 잘 맞는 시계 1개를 고르세요.
+4. 'releases'에는 총 4~7개 모델을 선별하되, **마이크로브랜드(`is_microbrand: true`)가 최소 2개 이상** 포함되도록 균형을 맞추세요. (후보에 마이크로브랜드가 적으면 가능한 만큼 모두 포함)
+5. `pick_of_the_day`에 선정된 모델은 `releases` 목록에 중복으로 넣지 마세요.
+6. 모든 설명은 자연스럽고 세련된 한국어 매거진 문체로 작성하세요. 원문에 없는 스펙은 지어내지 말고 `"확인 필요"`로 적으세요.
+7. `source_url`과 `image_url`은 후보 JSON에 있는 값을 토씨 하나 바꾸지 말고 그대로 복사하세요.
+8. 응답은 반드시 아래 스키마의 순수 JSON 객체 하나만 반환하세요.
+
+{{
+  "headline": "오늘의 워치 씬을 요약하는 감각적인 한국어 헤드라인 (35자 이내)",
+  "editorial_note": "출근길 커피와 함께 읽는 에디터의 아침 인사 및 오늘의 트렌드 2~3문장",
+  "pick_of_the_day": {{
+    "brand": "브랜드명",
+    "model": "모델명",
+    "is_microbrand": true,
+    "genre": "툴/필드 | 다이버 | 크로노그래프 | 스포츠스틸 | 드레스 | GMT | 밀리터리 중 택1",
+    "price_original": "원문 가격 (예: $795 또는 €1,250, 정보 없으면 '미공개')",
+    "price_krw_est": "예상 한화 가격 (예: 약 115만 원, 정보 없으면 '확인 필요')",
+    "case_size": "직경/러그투러그 (예: 39mm / L2L 46.5mm)",
+    "movement": "무브먼트 (예: Miyota 9039 오토매틱)",
+    "water_resistance": "방수 스펙 (예: 150m)",
+    "why_picked": "왜 오늘 이 시계를 골랐는지 독자의 취향(익스플로러 감성, 41mm 이하 비율, 가성비/디테일 등)에 맞춰 3~4문장으로 구체적 설명",
+    "pros": ["장점 1", "장점 2", "장점 3"],
+    "cons": ["아쉬운 점 또는 구매 시 체크포인트 1~2개"],
+    "image_url": "후보의 image_url 그대로",
+    "source_name": "후보의 source_name 그대로",
+    "source_url": "후보의 url 그대로"
+  }},
+  "releases": [
+    {{
+      "brand": "브랜드명",
+      "model": "모델명",
+      "is_microbrand": false,
+      "genre": "다이버",
+      "price_original": "$2,400",
+      "price_krw_est": "약 340만 원",
+      "case_size": "39.5mm",
+      "movement": "Sellita SW200-1",
+      "summary_ko": "신제품의 핵심 특징과 디자인 포인트를 2~3문장으로 요약",
+      "highlight": "한 줄 핵심 포인트 (25자 이내)",
+      "image_url": "후보의 image_url 그대로",
+      "source_name": "후보의 source_name 그대로",
+      "source_url": "후보의 url 그대로"
+    }}
+  ]
+}}
+
+[수집된 기사 후보]
+{json.dumps(compact_candidates, ensure_ascii=False, indent=2)}
+"""
+
+
+def call_gemini(prompt: str, api_key: str, preferred_model: str | None = None) -> dict[str, Any]:
+    models = []
+    if preferred_model:
+        models.append(preferred_model)
+    for m in DEFAULT_MODELS:
+        if m not in models:
+            models.append(m)
+
+    last_error: Exception | None = None
+    for model in models:
+        endpoint = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent?key={api_key}"
+        )
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.4,
+                "responseMimeType": "application/json",
+            },
+        }
+        try:
+            print(f"[INFO] Calling Gemini model: {model}")
+            resp = requests.post(endpoint, json=payload, timeout=90)
+            if resp.status_code == 404:
+                print(f"[WARN] Model {model} returned 404, trying fallback...", file=sys.stderr)
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            # Strip markdown code fences if present
+            text = re.sub(r"^```(?:json)?\s*", "", text)
+            text = re.sub(r"\s*```$", "", text)
+            return json.loads(text)
+        except Exception as exc:
+            last_error = exc
+            print(f"[WARN] Gemini call failed for {model}: {exc}", file=sys.stderr)
+
+    raise RuntimeError(f"All Gemini models failed. Last error: {last_error}")
+
+
+def build_offline_sample(
+    today_kst: datetime,
+    candidates: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Fallback sample builder when running with --sample-without-llm for UI preview."""
+    micros = [c for c in candidates if c["tier"] == "microbrand"]
+    majors = [c for c in candidates if c["tier"] != "microbrand"]
+    pick_src = micros[0] if micros else candidates[0]
+    rest = [c for c in (micros[1:4] + majors[:4]) if c["url"] != pick_src["url"]][:6]
+
+    return {
+        "headline": "실제 RSS 수집 테스트 — 마이크로브랜드와 데일리 툴워치 프리뷰",
+        "editorial_note": (
+            "이 화면은 Gemini API 키 등록 전, 실제 시계 매체 RSS에서 방금 수집한 기사로 만든 "
+            "레이아웃 미리보기입니다. GitHub Secrets에 GEMINI_API_KEY를 등록하면 "
+            "매일 아침 취향에 맞춘 한국어 큐레이션과 추천 사유로 자동 작성됩니다."
+        ),
+        "pick_of_the_day": {
+            "brand": pick_src["source_name"],
+            "model": pick_src["title"],
+            "is_microbrand": pick_src["tier"] == "microbrand",
+            "genre": "툴/필드",
+            "price_original": "원문 확인",
+            "price_krw_est": "API 연동 후 자동 환산",
+            "case_size": "API 연동 후 추출",
+            "movement": "API 연동 후 추출",
+            "water_resistance": "확인 필요",
+            "why_picked": (
+                "실제 RSS 피드에서 수집된 최신 마이크로브랜드 기사입니다. "
+                "Gemini API가 연동되면 1,000만 원 이하 · 41mm 이하 · 정통 파일럿 제외 · "
+                "익스플로러 감성 기준으로 매칭 포인트를 구체적으로 작성해 드립니다."
+            ),
+            "pros": [
+                "실제 시계 매체 RSS에서 실시간 수집 성공",
+                "중복 방지 히스토리 자동 관리 지원",
+            ],
+            "cons": [
+                "현재는 API 키 미연동 상태의 프리뷰 데이터입니다",
+            ],
+            "image_url": pick_src["image_url"],
+            "source_name": pick_src["source_name"],
+            "source_url": pick_src["url"],
+        },
+        "releases": [
+            {
+                "brand": item["source_name"],
+                "model": item["title"],
+                "is_microbrand": item["tier"] == "microbrand",
+                "genre": "마이크로브랜드" if item["tier"] == "microbrand" else "신제품",
+                "price_original": "원문 확인",
+                "price_krw_est": "확인 필요",
+                "case_size": "확인 필요",
+                "movement": "확인 필요",
+                "summary_ko": item["summary"] or "원문 링크에서 자세한 신제품 정보를 확인하세요.",
+                "highlight": f"{item['source_name']} 최신 기사 ({item['published_kst']})",
+                "image_url": item["image_url"],
+                "source_name": item["source_name"],
+                "source_url": item["url"],
+            }
+            for item in rest
+        ],
+    }
+
+
+def update_index_and_history(
+    issue: dict[str, Any],
+    is_sample: bool = False,
+) -> None:
+    # 1. Update index.json
+    index_data = load_json(INDEX_FILE, {"issues": [], "picks": []})
+    date_str = issue["date"]
+
+    # Remove existing entry for the same date (idempotent re-runs on the same day)
+    # Also remove any old offline preview sample issues once a real Gemini issue is published
+    if not is_sample:
+        for old_issue in index_data.get("issues", []):
+            if old_issue.get("is_sample") and old_issue["date"] != date_str:
+                sample_file = ISSUES_DIR / f"{old_issue['date']}.json"
+                if sample_file.exists():
+                    sample_file.unlink()
+        index_data["issues"] = [
+            i for i in index_data.get("issues", [])
+            if i["date"] != date_str and not i.get("is_sample")
+        ]
+        index_data["picks"] = [
+            p for p in index_data.get("picks", [])
+            if p["date"] != date_str and not p.get("is_sample")
+        ]
+    else:
+        index_data["issues"] = [i for i in index_data.get("issues", []) if i["date"] != date_str]
+        index_data["picks"] = [p for p in index_data.get("picks", []) if p["date"] != date_str]
+
+    pick = issue["pick_of_the_day"]
+    releases = issue.get("releases", [])
+    micro_count = sum(1 for r in releases if r.get("is_microbrand")) + (
+        1 if pick.get("is_microbrand") else 0
+    )
+
+    index_data["issues"].append(
+        {
+            "date": date_str,
+            "day_of_week_ko": issue["day_of_week_ko"],
+            "edition_number": issue["edition_number"],
+            "headline": issue["headline"],
+            "pick_title": f"{pick['brand']} {pick['model']}",
+            "pick_genre": pick.get("genre", ""),
+            "pick_price_krw": pick.get("price_krw_est", ""),
+            "pick_image_url": pick.get("image_url", ""),
+            "release_count": len(releases),
+            "microbrand_count": micro_count,
+            "is_sample": is_sample,
+        }
+    )
+    index_data["issues"].sort(key=lambda x: x["date"], reverse=True)
+
+    index_data["picks"].append(
+        {
+            "date": date_str,
+            "day_of_week_ko": issue["day_of_week_ko"],
+            "brand": pick["brand"],
+            "model": pick["model"],
+            "is_microbrand": bool(pick.get("is_microbrand", False)),
+            "genre": pick.get("genre", ""),
+            "price_original": pick.get("price_original", ""),
+            "price_krw_est": pick.get("price_krw_est", ""),
+            "case_size": pick.get("case_size", ""),
+            "movement": pick.get("movement", ""),
+            "why_picked": pick.get("why_picked", ""),
+            "image_url": pick.get("image_url", ""),
+            "source_name": pick.get("source_name", ""),
+            "source_url": pick.get("source_url", ""),
+            "is_sample": is_sample,
+        }
+    )
+    index_data["picks"].sort(key=lambda x: x["date"], reverse=True)
+    index_data["updated_at_kst"] = issue["generated_at_kst"]
+    save_json(INDEX_FILE, index_data)
+
+    # 2. Update history.json (skip polluting dedup history for offline sample preview)
+    if is_sample:
+        return
+
+    history = load_json(HISTORY_FILE, {"seen_urls": [], "picked_models": []})
+    seen_urls: list[str] = history.get("seen_urls", [])
+    picked_models: list[dict[str, str]] = history.get("picked_models", [])
+
+    new_urls = [normalize_url(pick.get("source_url", ""))] + [
+        normalize_url(r.get("source_url", "")) for r in releases
+    ]
+    for u in new_urls:
+        if u and u not in seen_urls:
+            seen_urls.append(u)
+    # Keep last 600 URLs
+    history["seen_urls"] = seen_urls[-600:]
+
+    pick_key = normalize_model_key(pick["brand"], pick["model"])
+    picked_models = [p for p in picked_models if p.get("key") != pick_key]
+    picked_models.append(
+        {
+            "date": date_str,
+            "key": pick_key,
+            "label": f"{pick['brand']} {pick['model']}",
+        }
+    )
+    history["picked_models"] = picked_models[-180:]
+    save_json(HISTORY_FILE, history)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Generate daily Korean watch newsletter issue.")
+    parser.add_argument(
+        "--hours",
+        type=int,
+        default=None,
+        help="Lookback window in hours (default: 84h on Mondays, 36h on Tue-Sun).",
+    )
+    parser.add_argument(
+        "--date",
+        type=str,
+        default=None,
+        help="Override issue date in YYYY-MM-DD (KST).",
+    )
+    parser.add_argument(
+        "--sample-without-llm",
+        action="store_true",
+        help="Fetch live RSS and generate an offline layout preview without calling Gemini API.",
+    )
+    args = parser.parse_args()
+
+    now_kst = datetime.now(KST)
+    if args.date:
+        today_kst = datetime.strptime(args.date, "%Y-%m-%d").replace(tzinfo=KST)
+    else:
+        today_kst = now_kst
+
+    # On Mondays, look back over the whole weekend (84h); otherwise 36h
+    lookback_hours = args.hours if args.hours is not None else (84 if today_kst.weekday() == 0 else 36)
+
+    sources = load_json(SOURCES_FILE, [])
+    preferences_text = PREFERENCES_FILE.read_text(encoding="utf-8")
+    history = load_json(HISTORY_FILE, {"seen_urls": [], "picked_models": []})
+    index_data = load_json(INDEX_FILE, {"issues": [], "picks": []})
+
+    seen_url_set = set(history.get("seen_urls", []))
+    recent_picks = [p["label"] for p in history.get("picked_models", [])]
+
+    print(f"[INFO] Starting Daily Watch Brief for {today_kst.strftime('%Y-%m-%d')} (lookback={lookback_hours}h)")
+    candidates, ok_sources = fetch_feed_articles(sources, lookback_hours, seen_url_set)
+    print(f"[INFO] Collected {len(candidates)} unique candidate articles from {ok_sources}/{len(sources)} feeds")
+
+    if not candidates:
+        print("[ERROR] No candidate articles fetched from RSS feeds.", file=sys.stderr)
+        return 1
+
+    if args.sample_without_llm:
+        curated = build_offline_sample(today_kst, candidates)
+    else:
+        api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        if not api_key:
+            print(
+                "[ERROR] GEMINI_API_KEY environment variable is not set. "
+                "Set it in GitHub Secrets or run with --sample-without-llm for a preview.",
+                file=sys.stderr,
+            )
+            return 1
+        preferred_model = os.environ.get("GEMINI_MODEL", "").strip() or None
+        prompt = build_gemini_prompt(today_kst, preferences_text, recent_picks, candidates)
+        curated = call_gemini(prompt, api_key, preferred_model=preferred_model)
+
+    enrich_missing_images(curated)
+
+    date_str = today_kst.strftime("%Y-%m-%d")
+    real_issues = [i for i in index_data.get("issues", []) if not i.get("is_sample")]
+    existing_dates = {i["date"]: i.get("edition_number", 1) for i in real_issues}
+    if date_str in existing_dates:
+        edition_num = existing_dates[date_str]
+    else:
+        max_ed = max((i.get("edition_number", 0) for i in real_issues), default=0)
+        edition_num = max_ed + 1
+
+    issue_payload = {
+        "date": date_str,
+        "day_of_week_ko": DAY_NAMES_KO[today_kst.weekday()],
+        "edition_number": edition_num,
+        "generated_at_kst": now_kst.strftime("%Y-%m-%d %H:%M KST"),
+        "fetched_sources_count": ok_sources,
+        "candidate_articles_count": len(candidates),
+        "is_sample": bool(args.sample_without_llm),
+        "headline": curated["headline"],
+        "editorial_note": curated["editorial_note"],
+        "pick_of_the_day": curated["pick_of_the_day"],
+        "releases": curated.get("releases", []),
+    }
+
+    issue_path = ISSUES_DIR / f"{date_str}.json"
+    save_json(issue_path, issue_payload)
+    update_index_and_history(issue_payload, is_sample=bool(args.sample_without_llm))
+
+    print(f"[SUCCESS] Saved issue #{edition_num} -> {issue_path}")
+    print(f"[PICK] {issue_payload['pick_of_the_day']['brand']} {issue_payload['pick_of_the_day']['model']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
