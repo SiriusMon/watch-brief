@@ -79,12 +79,12 @@ def is_valid_image_url(url: str) -> bool:
     if not url or not url.startswith(("http://", "https://")):
         return False
     lower = url.lower()
-    skip_tokens = ("gravatar", "pixel", "tracking", "1x1", "spacer", "logo-small", ".svg")
+    skip_tokens = ("gravatar", "pixel", "tracking", "1x1", "spacer", "logo", ".svg", "avatar", "icon-")
     return not any(tok in lower for tok in skip_tokens)
 
 
 ROUNDUP_PATTERN = re.compile(
-    r"\b(best\s+.+\s+of|top\s+\d+|recap|roundup|round-up|year\s+in\s+review|most[- ]worn|favorite\s+.+\s+watches|buying\s+guide|gift\s+guide|watches\s+we\s+loved)\b",
+    r"\b(best\s+.+\s+of|top\s+\d+|recap|roundup|round-up|year\s+in\s+review|most[- ]worn|favorite\s+.+\s+watches|buying\s+guide|gift\s+guide|watches\s+we\s+loved|podcast|weekly\s+podcast)\b",
     re.IGNORECASE,
 )
 
