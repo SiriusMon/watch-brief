@@ -83,10 +83,20 @@ def is_valid_image_url(url: str) -> bool:
     return not any(tok in lower for tok in skip_tokens)
 
 
-def fetch_article_details(page_url: str) -> tuple[str, str]:
-    """Fetch og:image and clean article body text (including specs/prices) from a watch article."""
+ROUNDUP_PATTERN = re.compile(
+    r"\b(best\s+.+\s+of|top\s+\d+|recap|roundup|round-up|year\s+in\s+review|most[- ]worn|favorite\s+.+\s+watches|buying\s+guide|gift\s+guide|watches\s+we\s+loved)\b",
+    re.IGNORECASE,
+)
+
+
+def is_roundup_article(title: str, url: str) -> bool:
+    return bool(ROUNDUP_PATTERN.search(f"{title} {url}"))
+
+
+def fetch_article_details(page_url: str) -> tuple[str, str, list[dict[str, str]]]:
+    """Fetch og:image, clean article body text (with specs/prices), and in-article watch images."""
     if not page_url:
-        return "", ""
+        return "", "", []
     try:
         resp = requests.get(
             page_url,
@@ -97,7 +107,7 @@ def fetch_article_details(page_url: str) -> tuple[str, str]:
             timeout=9,
         )
         resp.raise_for_status()
-        soup = BeautifulSoup(resp.text[:250000], "html.parser")
+        soup = BeautifulSoup(resp.text[:300000], "html.parser")
 
         og_image = ""
         for attr_name, attr_val in (
@@ -117,7 +127,25 @@ def fetch_article_details(page_url: str) -> tuple[str, str]:
 
         container = soup.find("article") or soup.find("main") or soup.body
         if not container:
-            return og_image, ""
+            return og_image, "", []
+
+        # Collect in-article images with alt/caption metadata for accurate brand/model photo matching
+        article_images: list[dict[str, str]] = []
+        seen_img_urls: set[str] = set()
+        for img in container.find_all("img"):
+            src = ""
+            for attr in ("src", "data-src", "data-lazy-src", "data-original"):
+                val = (img.get(attr) or "").strip()
+                if is_valid_image_url(val):
+                    src = val
+                    break
+            if not src or src in seen_img_urls:
+                continue
+            seen_img_urls.add(src)
+            alt = (img.get("alt") or img.get("title") or "").strip()
+            article_images.append({"url": src, "alt": alt})
+            if len(article_images) >= 24:
+                break
 
         paragraphs = [
             re.sub(r"\s+", " ", el.get_text(" ", strip=True)).strip()
@@ -125,7 +153,7 @@ def fetch_article_details(page_url: str) -> tuple[str, str]:
         ]
         paragraphs = [p for p in paragraphs if len(p) >= 18]
         if not paragraphs:
-            return og_image, ""
+            return og_image, "", article_images
 
         # Keep intro paragraphs + any spec/price paragraphs (mm, USD/EUR/CHF, water resistance, caliber)
         spec_pattern = re.compile(
@@ -148,26 +176,28 @@ def fetch_article_details(page_url: str) -> tuple[str, str]:
         joined = " ".join(selected)
         if len(joined) > 2200:
             joined = joined[:2199].rstrip() + "…"
-        return og_image, joined
+        return og_image, joined, article_images
     except Exception:
-        return "", ""
+        return "", "", []
 
 
 def enrich_candidates_with_article_specs(candidates: list[dict[str, Any]], max_fetch: int = 24) -> None:
-    """Concurrently fetch full spec snippets & high-res og:images for top candidate articles."""
+    """Concurrently fetch full spec snippets, high-res og:images, and in-article images."""
     targets = candidates[:max_fetch]
     if not targets:
         return
-    print(f"[INFO] Enriching {len(targets)} candidate articles with full specs & og:images...")
+    print(f"[INFO] Enriching {len(targets)} candidate articles with full specs & images...")
     enriched_count = 0
     with ThreadPoolExecutor(max_workers=6) as pool:
         future_map = {pool.submit(fetch_article_details, c["url"]): c for c in targets}
         for future in as_completed(future_map):
             cand = future_map[future]
             try:
-                og_img, body_text = future.result()
+                og_img, body_text, article_imgs = future.result()
                 if og_img:
                     cand["image_url"] = og_img
+                if article_imgs:
+                    cand["article_images"] = article_imgs
                 if body_text and len(body_text) > len(cand.get("summary", "")):
                     cand["summary"] = body_text
                     enriched_count += 1
@@ -176,20 +206,67 @@ def enrich_candidates_with_article_specs(candidates: list[dict[str, Any]], max_f
     print(f"[INFO] Enriched {enriched_count}/{len(targets)} articles with full spec text")
 
 
-def fetch_og_image(page_url: str) -> str:
-    og_img, _ = fetch_article_details(page_url)
-    return og_img
+def _extract_watch_tokens(brand: str, model: str) -> tuple[list[str], list[str]]:
+    stop = {"watch", "watches", "edition", "limited", "automatic", "mechanical", "chronometer", "new", "the", "and", "with", "for", "mm"}
+    brand_toks = [t for t in re.findall(r"[a-z0-9]{2,}", (brand or "").lower()) if t not in stop]
+    model_toks = [t for t in re.findall(r"[a-z0-9]{2,}", (model or "").lower()) if t not in stop]
+    return brand_toks, model_toks
 
 
-def enrich_missing_images(curated: dict[str, Any]) -> None:
+def _score_image_for_watch(img_url: str, alt_text: str, brand_toks: list[str], model_toks: list[str]) -> int:
+    hay = f"{img_url} {alt_text}".lower()
+    score = 0
+    for t in brand_toks:
+        if t in hay:
+            score += 4
+    for t in model_toks:
+        if t in hay:
+            score += 2
+    return score
+
+
+def verify_and_match_images(curated: dict[str, Any], candidates: list[dict[str, Any]]) -> None:
+    """Ensure every selected watch shows an image matching its actual brand/model (especially on roundup articles)."""
+    by_url = {normalize_url(c["url"]): c for c in candidates}
     items = [curated.get("pick_of_the_day")] + list(curated.get("releases") or [])
+
     for item in items:
         if not isinstance(item, dict):
             continue
-        if not is_valid_image_url(item.get("image_url", "")):
-            og = fetch_og_image(item.get("source_url", ""))
-            if og:
-                item["image_url"] = og
+        src_url = item.get("source_url", "")
+        cand = by_url.get(normalize_url(src_url))
+        brand = item.get("brand", "")
+        model = item.get("model", "")
+        brand_toks, model_toks = _extract_watch_tokens(brand, model)
+
+        article_imgs: list[dict[str, str]] = (cand.get("article_images") if cand else None) or []
+        if not article_imgs and src_url:
+            og_img, _, fetched_imgs = fetch_article_details(src_url)
+            article_imgs = fetched_imgs
+            if not is_valid_image_url(item.get("image_url", "")) and og_img:
+                item["image_url"] = og_img
+
+        cur_img = item.get("image_url", "")
+        cur_score = _score_image_for_watch(cur_img, "", brand_toks, model_toks) if cur_img else -1
+
+        # Search in-article images for a better brand/model match
+        best_url = ""
+        best_score = cur_score
+        for img_entry in article_imgs:
+            sc = _score_image_for_watch(img_entry["url"], img_entry.get("alt", ""), brand_toks, model_toks)
+            if sc > best_score:
+                best_score = sc
+                best_url = img_entry["url"]
+
+        if best_url and best_score >= 4 and best_score > cur_score:
+            print(f"[IMG-FIX] Matched accurate photo for {brand} {model} (score {cur_score} -> {best_score})")
+            item["image_url"] = best_url
+        elif cand and cand.get("is_roundup") and cur_score == 0:
+            # Roundup article hero photo doesn't match the selected watch at all -> don't show a wrong brand photo!
+            print(f"[IMG-WARN] Clearing mismatched roundup hero photo for {brand} {model}")
+            item["image_url"] = ""
+        elif not is_valid_image_url(cur_img) and article_imgs:
+            item["image_url"] = article_imgs[0]["url"]
 
 
 def extract_image_url(entry: Any) -> str:
@@ -310,6 +387,7 @@ def fetch_feed_articles(
                 "url": link,
                 "source_name": name,
                 "tier": tier,
+                "is_roundup": is_roundup_article(title, link),
                 "published_kst": (
                     published_dt.astimezone(KST).strftime("%Y-%m-%d %H:%M")
                     if published_dt
@@ -371,6 +449,7 @@ def build_gemini_prompt(
             "id": idx + 1,
             "source_name": c["source_name"],
             "tier": c["tier"],
+            "is_roundup": bool(c.get("is_roundup", False)),
             "published_kst": c["published_kst"],
             "title": c["title"],
             "url": c["url"],
@@ -395,7 +474,8 @@ def build_gemini_prompt(
 1. 반드시 [수집된 기사 후보]에 실제로 존재하는 시계/기사만 사용하세요. 없는 모델이나 URL을 지어내지 마세요.
 2. 정통 파일럿 워치(Flieger Type A/B 등)는 신제품 목록과 오늘의 추천에서 제외하세요.
 3. 예산 1,000만 원 이하, 케이스 직경 41mm 이하(쿠션 케이스 등 특수·아이코닉 모델은 최대 43mm) 기준을 엄격히 적용하세요.
-   - 특히 'pick_of_the_day'는 가급적 가격·직경·무브먼트 등 실제 스펙이 본문에 명확히 확인되고, 예산·사이즈 기준과 독자 취향(익스플로러 감성, 실용적 비율, 완성도)에 가장 잘 맞는 시계 1개를 고르세요.
+   - **매우 중요 (사진-제품 일치)**: `'pick_of_the_day'`는 반드시 **단일 시계 전용 기사(`is_roundup: false`)** 중에서 고르세요! 여러 시계가 섞인 결산/모음 기사(`is_roundup: true`, 예: Best of 2026, Recap 등)에서 특정 모델 하나만 빼내면 대표 사진과 시계가 달라지므로 `pick_of_the_day`에는 절대 쓰지 마세요.
+   - `'releases'`에서도 가급적 단일 시계 신제품/리뷰 기사(`is_roundup: false`)를 우선 선별하세요. 부득이 `is_roundup: true` 기사를 쓸 경우 기사 대표 이미지에 실제로 나오는 메인 모델을 선택하세요.
 4. 'releases'에는 총 4~7개 모델을 선별하되, **마이크로브랜드(`is_microbrand: true`)가 최소 2개 이상** 포함되도록 균형을 맞추세요.
 5. `pick_of_the_day`에 선정된 모델은 `releases` 목록에 중복으로 넣지 마세요.
 6. **문체 규칙 (중요!)**:
@@ -787,7 +867,7 @@ def main() -> int:
         prompt = build_gemini_prompt(today_kst, preferences_text, recent_picks, candidates)
         curated = call_gemini(prompt, api_key, preferred_model=preferred_model)
 
-    enrich_missing_images(curated)
+    verify_and_match_images(curated, candidates)
 
     date_str = today_kst.strftime("%Y-%m-%d")
     real_issues = [i for i in index_data.get("issues", []) if not i.get("is_sample")]

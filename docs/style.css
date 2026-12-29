@@ -1,23 +1,24 @@
 /*
- * Daangn SEED Design System (V3) Semantic Token Architecture
- * Flat white canvas, hairline strokes, Pretendard typography, restrained Carrot accent.
+ * Daangn SEED Design System (V3) Structure + Gemini Blue Key Color System
+ * Flat crisp canvas, hairline strokes, Pretendard typography, Gemini Blue accent & cool slate neutrals.
  */
 
 :root,
 [data-seed-color-mode="light"] {
-  /* Palette */
-  --seed-color-palette-carrot-600: #ff6600;
-  --seed-color-palette-carrot-700: #e55b00;
-  --seed-color-palette-carrot-100: #fff2e8;
+  /* Palette: Gemini Blue + Cool Slate Neutrals */
+  --seed-color-palette-brand-600: #1a73e8;
+  --seed-color-palette-brand-700: #1557b0;
+  --seed-color-palette-brand-500: #4285f4;
+  --seed-color-palette-brand-100: #e8f0fe;
   --seed-color-palette-gray-00: #ffffff;
-  --seed-color-palette-gray-100: #f7f8f9;
-  --seed-color-palette-gray-200: #f2f3f6;
-  --seed-color-palette-gray-300: #e6e8ec;
-  --seed-color-palette-gray-400: #dcdee3;
-  --seed-color-palette-gray-600: #868b94;
-  --seed-color-palette-gray-700: #4d5159;
-  --seed-color-palette-gray-900: #2a3038;
-  --seed-color-palette-gray-1000: #1a1c20;
+  --seed-color-palette-gray-100: #f6f8fc;
+  --seed-color-palette-gray-200: #eff3f8;
+  --seed-color-palette-gray-300: #e2e8f0;
+  --seed-color-palette-gray-400: #d8e0ec;
+  --seed-color-palette-gray-600: #7c8698;
+  --seed-color-palette-gray-700: #475569;
+  --seed-color-palette-gray-900: #1e293b;
+  --seed-color-palette-gray-1000: #111827;
 
   /* Semantic Roles */
   --seed-color-bg-layer-default: var(--seed-color-palette-gray-00);
@@ -25,17 +26,17 @@
   --seed-color-bg-neutral-weak: var(--seed-color-palette-gray-200);
   --seed-color-bg-neutral-weak-pressed: var(--seed-color-palette-gray-300);
   --seed-color-bg-neutral-inverted: var(--seed-color-palette-gray-1000);
-  --seed-color-bg-brand-solid: var(--seed-color-palette-carrot-600);
-  --seed-color-bg-brand-solid-pressed: var(--seed-color-palette-carrot-700);
-  --seed-color-bg-brand-weak: var(--seed-color-palette-carrot-100);
+  --seed-color-bg-brand-solid: var(--seed-color-palette-brand-600);
+  --seed-color-bg-brand-solid-pressed: var(--seed-color-palette-brand-700);
+  --seed-color-bg-brand-weak: var(--seed-color-palette-brand-100);
 
   --seed-color-fg-neutral: var(--seed-color-palette-gray-1000);
   --seed-color-fg-neutral-muted: var(--seed-color-palette-gray-700);
   --seed-color-fg-neutral-subtle: var(--seed-color-palette-gray-600);
   --seed-color-fg-neutral-inverted: var(--seed-color-palette-gray-00);
-  --seed-color-fg-brand: var(--seed-color-palette-carrot-600);
+  --seed-color-fg-brand: var(--seed-color-palette-brand-600);
 
-  --seed-color-stroke-neutral-muted: rgba(0, 0, 0, 0.08);
+  --seed-color-stroke-neutral-muted: rgba(15, 23, 42, 0.08);
   --seed-color-stroke-neutral-weak: var(--seed-color-palette-gray-400);
 
   /* Radius & Dimension */
@@ -47,23 +48,23 @@
 }
 
 [data-seed-color-mode="dark"] {
-  --seed-color-bg-layer-default: #17171a;
-  --seed-color-bg-layer-basement: #111114;
-  --seed-color-bg-neutral-weak: #232429;
-  --seed-color-bg-neutral-weak-pressed: #2d2f36;
-  --seed-color-bg-neutral-inverted: #f3f4f6;
-  --seed-color-bg-brand-solid: #ff7624;
-  --seed-color-bg-brand-solid-pressed: #ff8a45;
-  --seed-color-bg-brand-weak: rgba(255, 118, 36, 0.16);
+  --seed-color-bg-layer-default: #13151a;
+  --seed-color-bg-layer-basement: #0d0f13;
+  --seed-color-bg-neutral-weak: #1e222b;
+  --seed-color-bg-neutral-weak-pressed: #272c38;
+  --seed-color-bg-neutral-inverted: #e8eef8;
+  --seed-color-bg-brand-solid: #4c8df6;
+  --seed-color-bg-brand-solid-pressed: #6ba1f8;
+  --seed-color-bg-brand-weak: rgba(76, 141, 246, 0.16);
 
-  --seed-color-fg-neutral: #f3f4f6;
-  --seed-color-fg-neutral-muted: #b5bac4;
-  --seed-color-fg-neutral-subtle: #848994;
-  --seed-color-fg-neutral-inverted: #17171a;
-  --seed-color-fg-brand: #ff8236;
+  --seed-color-fg-neutral: #f1f4f9;
+  --seed-color-fg-neutral-muted: #b4becd;
+  --seed-color-fg-neutral-subtle: #7e8899;
+  --seed-color-fg-neutral-inverted: #13151a;
+  --seed-color-fg-brand: #669df6;
 
-  --seed-color-stroke-neutral-muted: rgba(255, 255, 255, 0.09);
-  --seed-color-stroke-neutral-weak: #33353d;
+  --seed-color-stroke-neutral-muted: rgba(226, 232, 240, 0.09);
+  --seed-color-stroke-neutral-weak: #2e3544;
 }
 
 * {
@@ -140,7 +141,7 @@ select {
   width: 8px;
   height: 8px;
   border-radius: var(--seed-radius-full);
-  background: var(--seed-color-bg-brand-solid);
+  background: linear-gradient(135deg, #4285f4 0%, #1a73e8 100%);
   flex-shrink: 0;
 }
 
@@ -183,7 +184,7 @@ select {
   right: 0;
   bottom: 0;
   height: 2px;
-  background: var(--seed-color-fg-neutral);
+  background: var(--seed-color-fg-brand);
 }
 
 .tab-num {
