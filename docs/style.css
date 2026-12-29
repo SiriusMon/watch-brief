@@ -120,7 +120,7 @@ select {
 }
 
 .app-bar-inner {
-  max-width: 1080px;
+  max-width: 1000px;
   height: 100%;
   margin: 0 auto;
   padding: 0 24px;
@@ -354,12 +354,15 @@ select {
 
 .strip-select {
   height: 28px;
-  max-width: 130px;
-  padding: 0 8px;
+  width: auto;
+  min-width: 160px;
+  padding: 0 10px;
   border: 1px solid var(--seed-color-stroke-neutral-weak);
   border-radius: var(--seed-radius-r1-5);
   background: var(--seed-color-bg-layer-elevated);
   color: var(--seed-color-fg-neutral-muted);
+  font-family: var(--sirius-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   cursor: pointer;
 }
