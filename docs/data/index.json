@@ -4,13 +4,13 @@
       "date": "2026-12-29",
       "day_of_week_ko": "화요일",
       "edition_number": 1,
-      "headline": "실전형 툴워치와 다운사이징 트렌드",
-      "pick_title": "Jack Mason Pursuit Pro",
+      "headline": "36mm 튜더 레인저와 콤팩트 툴워치 동향",
+      "pick_title": "튜더 (Tudor) 레인저 36mm (Ranger 36mm)",
       "pick_genre": "툴/필드",
-      "pick_price_krw": "미공개",
-      "pick_image_url": "https://www.ablogtowatch.com/wp-content/uploads/2026/12/Jack-Mason-Pursuit-Pro-Shadow-Watch-8.jpg",
+      "pick_price_krw": "약 524만 원",
+      "pick_image_url": "https://monochrome-watches.com/app/uploads/2026/03/Tudor-Ranger-36mm-Dune-White-Review-Comparison-Ranger-39mm-13.jpg",
       "release_count": 5,
-      "microbrand_count": 3,
+      "microbrand_count": 2,
       "is_sample": false
     }
   ],
@@ -18,20 +18,20 @@
     {
       "date": "2026-12-29",
       "day_of_week_ko": "화요일",
-      "brand": "Jack Mason",
-      "model": "Pursuit Pro",
-      "is_microbrand": true,
+      "brand": "튜더 (Tudor)",
+      "model": "레인저 36mm (Ranger 36mm)",
+      "is_microbrand": false,
       "genre": "툴/필드",
-      "price_original": "미공개",
-      "price_krw_est": "미공개",
-      "case_size": "40mm · L2L 47mm",
-      "movement": "오토매틱 (미공개)",
-      "why_picked": "단정한 비율과 뛰어난 내구성을 중시하는 툴워치 애호가에게 최적의 실용성을 제공하는 모델입니다. 40mm 케이스와 47mm 러그투러그 비율에 5배 표면경화 316L 스틸, 내부 항자성 쉴드, 200m 방수를 갖춰 GADA 워치로서의 완성도가 뛰어납니다.",
-      "image_url": "https://www.ablogtowatch.com/wp-content/uploads/2026/12/Jack-Mason-Pursuit-Pro-Shadow-Watch-8.jpg",
-      "source_name": "aBlogtoWatch",
-      "source_url": "https://www.ablogtowatch.com/hands-on-jack-mason-pursuit-pro-is-a-rugged-multi-purpose-tool-watch/",
+      "price_original": "€3,490",
+      "price_krw_est": "약 524만 원",
+      "case_size": "36mm · L2L 미공개",
+      "movement": "제조사 Calibre MT5400 (COSC 오토매틱, 70시간 파워리저브)",
+      "why_picked": "기존 39mm에서 클래식한 36mm로 직경을 줄여 손목 위 비례감을 대폭 개선했습니다. 롤렉스 익스플로러 특유의 정갈한 3-6-9 다이얼 레이아웃과 실용적인 100m 방수, 미세조정이 가능한 T-Fit 브레이슬릿을 갖춰 일상용 GADA 워치로서 뛰어난 완성도를 갖췄습니다.",
+      "image_url": "https://monochrome-watches.com/app/uploads/2026/03/Tudor-Ranger-36mm-Dune-White-Review-Comparison-Ranger-39mm-13.jpg",
+      "source_name": "Monochrome Watches",
+      "source_url": "https://monochrome-watches.com/the-best-pilot-and-military-watches-of-2026/",
       "is_sample": false
     }
   ],
-  "updated_at_kst": "2026-12-29 09:52 KST"
+  "updated_at_kst": "2026-12-29 10:10 KST"
 }
