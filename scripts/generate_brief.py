@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import calendar
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 import re
@@ -82,14 +83,23 @@ def is_valid_image_url(url: str) -> bool:
     return not any(tok in lower for tok in skip_tokens)
 
 
-def fetch_og_image(page_url: str) -> str:
-    """Best-effort OpenGraph / Twitter image lookup for final selected items lacking RSS thumbnails."""
+def fetch_article_details(page_url: str) -> tuple[str, str]:
+    """Fetch og:image and clean article body text (including specs/prices) from a watch article."""
     if not page_url:
-        return ""
+        return "", ""
     try:
-        resp = requests.get(page_url, headers={"User-Agent": USER_AGENT}, timeout=8)
+        resp = requests.get(
+            page_url,
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            },
+            timeout=9,
+        )
         resp.raise_for_status()
-        soup = BeautifulSoup(resp.text[:80000], "html.parser")
+        soup = BeautifulSoup(resp.text[:250000], "html.parser")
+
+        og_image = ""
         for attr_name, attr_val in (
             ("property", "og:image"),
             ("name", "twitter:image"),
@@ -99,10 +109,76 @@ def fetch_og_image(page_url: str) -> str:
             if tag and tag.get("content"):
                 candidate = tag["content"].strip()
                 if is_valid_image_url(candidate):
-                    return candidate
+                    og_image = candidate
+                    break
+
+        for noisy in soup(["script", "style", "noscript", "nav", "footer", "header", "aside", "form"]):
+            noisy.decompose()
+
+        container = soup.find("article") or soup.find("main") or soup.body
+        if not container:
+            return og_image, ""
+
+        paragraphs = [
+            re.sub(r"\s+", " ", el.get_text(" ", strip=True)).strip()
+            for el in container.find_all(["p", "li", "tr"])
+        ]
+        paragraphs = [p for p in paragraphs if len(p) >= 18]
+        if not paragraphs:
+            return og_image, ""
+
+        # Keep intro paragraphs + any spec/price paragraphs (mm, USD/EUR/CHF, water resistance, caliber)
+        spec_pattern = re.compile(
+            r"(\$|€|£|CHF|USD|EUR|price|retail|\b\d{2}(?:\.\d)?\s?mm\b|lug[- ]to[- ]lug|caliber|calibre|movement|power reserve|water[- ]resistan|\b\d{2,3}\s?m\b|\b\d{1,2}\s?atm\b|\b\d{1,2}\s?bar\b)",
+            re.IGNORECASE,
+        )
+        selected: list[str] = []
+        seen_p: set[str] = set()
+        for p in paragraphs[:6]:
+            if p not in seen_p:
+                selected.append(p)
+                seen_p.add(p)
+        for p in paragraphs[6:]:
+            if spec_pattern.search(p) and p not in seen_p:
+                selected.append(p)
+                seen_p.add(p)
+            if sum(len(x) for x in selected) >= 2200:
+                break
+
+        joined = " ".join(selected)
+        if len(joined) > 2200:
+            joined = joined[:2199].rstrip() + "…"
+        return og_image, joined
     except Exception:
-        pass
-    return ""
+        return "", ""
+
+
+def enrich_candidates_with_article_specs(candidates: list[dict[str, Any]], max_fetch: int = 24) -> None:
+    """Concurrently fetch full spec snippets & high-res og:images for top candidate articles."""
+    targets = candidates[:max_fetch]
+    if not targets:
+        return
+    print(f"[INFO] Enriching {len(targets)} candidate articles with full specs & og:images...")
+    enriched_count = 0
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        future_map = {pool.submit(fetch_article_details, c["url"]): c for c in targets}
+        for future in as_completed(future_map):
+            cand = future_map[future]
+            try:
+                og_img, body_text = future.result()
+                if og_img:
+                    cand["image_url"] = og_img
+                if body_text and len(body_text) > len(cand.get("summary", "")):
+                    cand["summary"] = body_text
+                    enriched_count += 1
+            except Exception:
+                continue
+    print(f"[INFO] Enriched {enriched_count}/{len(targets)} articles with full spec text")
+
+
+def fetch_og_image(page_url: str) -> str:
+    og_img, _ = fetch_article_details(page_url)
+    return og_img
 
 
 def enrich_missing_images(curated: dict[str, Any]) -> None:
@@ -304,10 +380,10 @@ def build_gemini_prompt(
         for idx, c in enumerate(candidates)
     ]
 
-    return f"""당신은 시계 애호가를 위한 개인 일간 워치 매거진 'Daily Watch Brief'의 수석 에디터입니다.
+    return f"""당신은 시계 애호가를 위한 개인 데일리 시계 브리핑 에디터입니다.
 오늘은 {date_str} ({day_ko})입니다.
 
-아래 [독자 취향 프로필]과 [최근 이미 추천한 시계 목록]을 철저히 반영해, [수집된 기사 후보] 중에서 오늘 아침 읽을 만한 시계 신제품/주요 소식과 '오늘의 추천 시계 1개'를 큐레이션해 주세요.
+아래 [독자 취향 프로필]과 [최근 이미 추천한 시계 목록]을 기준으로, [수집된 기사 후보]에서 오늘 볼 만한 시계 신제품/주요 리뷰와 '오늘의 추천 시계 1개'를 선별해 주세요.
 
 [독자 취향 프로필]
 {preferences_text}
@@ -316,32 +392,37 @@ def build_gemini_prompt(
 {recent_picks_block}
 
 [큐레이션 핵심 규칙]
-1. 반드시 [수집된 기사 후보]에 실제로 존재하는 시계/기사만 사용하세요. 절대 없는 모델이나 URL을 지어내지 마세요.
+1. 반드시 [수집된 기사 후보]에 실제로 존재하는 시계/기사만 사용하세요. 없는 모델이나 URL을 지어내지 마세요.
 2. 정통 파일럿 워치(Flieger Type A/B 등)는 신제품 목록과 오늘의 추천에서 제외하세요.
 3. 예산 1,000만 원 이하, 케이스 직경 41mm 이하(쿠션 케이스 등 특수·아이코닉 모델은 최대 43mm) 기준을 엄격히 적용하세요.
-   - 특히 'pick_of_the_day'는 반드시 1,000만 원 이하 & 사이즈 기준을 충족하며, 독자의 롤렉스 익스플로러 취향(단정한 비율, 실용성, 완성도, GADA/툴/다이버/크로노/스포츠스틸/드레스 등)에 가장 잘 맞는 시계 1개를 고르세요.
-4. 'releases'에는 총 4~7개 모델을 선별하되, **마이크로브랜드(`is_microbrand: true`)가 최소 2개 이상** 포함되도록 균형을 맞추세요. (후보에 마이크로브랜드가 적으면 가능한 만큼 모두 포함)
+   - 특히 'pick_of_the_day'는 가급적 가격·직경·무브먼트 등 실제 스펙이 본문에 명확히 확인되고, 예산·사이즈 기준과 독자 취향(익스플로러 감성, 실용적 비율, 완성도)에 가장 잘 맞는 시계 1개를 고르세요.
+4. 'releases'에는 총 4~7개 모델을 선별하되, **마이크로브랜드(`is_microbrand: true`)가 최소 2개 이상** 포함되도록 균형을 맞추세요.
 5. `pick_of_the_day`에 선정된 모델은 `releases` 목록에 중복으로 넣지 마세요.
-6. 모든 설명은 자연스럽고 세련된 한국어 매거진 문체로 작성하세요. 원문에 없는 스펙은 지어내지 말고 `"확인 필요"`로 적으세요.
-7. `source_url`과 `image_url`은 후보 JSON에 있는 값을 토씨 하나 바꾸지 말고 그대로 복사하세요.
-8. 응답은 반드시 아래 스키마의 순수 JSON 객체 하나만 반환하세요.
+6. **문체 규칙 (중요!)**:
+   - AI가 쓴 티가 나는 상투적인 표현("따뜻한 모닝 커피와 함께", "~의 정수", "~를 선사합니다", "눈길을 사로잡고 있습니다", "빛나는 약진", "완벽히 충족합니다")을 절대 쓰지 마세요.
+   - 실제 한국 시계 매니아·전문 에디터가 동료에게 담백하게 공유하는 톤으로, **구체적인 스펙·가격·디자인 변화·실착 포인트** 위주로 간결하고 밀도 있게 작성하세요.
+   - `headline`은 과장 없이 오늘 핵심 키워드만 담백하게 25자 이내로 쓰세요.
+   - `editorial_note`는 인사치레 없이 오늘 소식의 흐름만 1~2문장으로 짧게 정리하세요.
+7. 원문 본문에 가격·직경·러그투러그·무브먼트·방수 수치가 있으면 반드시 정확히 추출하고, 원화 환산가(예: `약 145만 원`, USD 1달러≈1,400원 / EUR 1유로≈1,500원 / CHF 1프랑≈1,600원 기준)를 함께 표기하세요. 본문에 정말 없는 항목만 `"미공개"`로 적으세요.
+8. `source_url`과 `image_url`은 후보 JSON에 있는 값을 토씨 하나 바꾸지 말고 그대로 복사하세요.
+9. 응답은 반드시 아래 스키마의 순수 JSON 객체 하나만 반환하세요.
 
 {{
-  "headline": "오늘의 워치 씬을 요약하는 감각적인 한국어 헤드라인 (35자 이내)",
-  "editorial_note": "출근길 커피와 함께 읽는 에디터의 아침 인사 및 오늘의 트렌드 2~3문장",
+  "headline": "담백하고 핵심적인 한국어 헤드라인 (25자 이내)",
+  "editorial_note": "인사치레 없이 오늘 시계 신제품 흐름을 1~2문장으로 간결하게 요약",
   "pick_of_the_day": {{
     "brand": "브랜드명",
     "model": "모델명",
     "is_microbrand": true,
     "genre": "툴/필드 | 다이버 | 크로노그래프 | 스포츠스틸 | 드레스 | GMT | 밀리터리 중 택1",
-    "price_original": "원문 가격 (예: $795 또는 €1,250, 정보 없으면 '미공개')",
-    "price_krw_est": "예상 한화 가격 (예: 약 115만 원, 정보 없으면 '확인 필요')",
-    "case_size": "직경/러그투러그 (예: 39mm / L2L 46.5mm)",
+    "price_original": "원문 가격 (예: $795 또는 €1,250, 없으면 '미공개')",
+    "price_krw_est": "예상 한화 가격 (예: 약 110만 원, 없으면 '미공개')",
+    "case_size": "직경/러그투러그 (예: 39mm · L2L 46.5mm)",
     "movement": "무브먼트 (예: Miyota 9039 오토매틱)",
-    "water_resistance": "방수 스펙 (예: 150m)",
-    "why_picked": "왜 오늘 이 시계를 골랐는지 독자의 취향(익스플로러 감성, 41mm 이하 비율, 가성비/디테일 등)에 맞춰 3~4문장으로 구체적 설명",
-    "pros": ["장점 1", "장점 2", "장점 3"],
-    "cons": ["아쉬운 점 또는 구매 시 체크포인트 1~2개"],
+    "water_resistance": "방수 (예: 150m)",
+    "why_picked": "과장 없이 스펙·비율·실용성 관점에서 왜 이 시계를 골랐는지 2~3문장으로 담백하게 설명",
+    "pros": ["구체적 장점 1", "구체적 장점 2"],
+    "cons": ["현실적인 아쉬운 점 또는 구매 시 체크포인트 1~2개"],
     "image_url": "후보의 image_url 그대로",
     "source_name": "후보의 source_name 그대로",
     "source_url": "후보의 url 그대로"
@@ -353,11 +434,11 @@ def build_gemini_prompt(
       "is_microbrand": false,
       "genre": "다이버",
       "price_original": "$2,400",
-      "price_krw_est": "약 340만 원",
+      "price_krw_est": "약 336만 원",
       "case_size": "39.5mm",
       "movement": "Sellita SW200-1",
-      "summary_ko": "신제품의 핵심 특징과 디자인 포인트를 2~3문장으로 요약",
-      "highlight": "한 줄 핵심 포인트 (25자 이내)",
+      "summary_ko": "핵심 변화와 디자인·스펙 포인트를 군더더기 없이 2문장으로 정리",
+      "highlight": "핵심 포인트 한 줄 (22자 이내)",
       "image_url": "후보의 image_url 그대로",
       "source_name": "후보의 source_name 그대로",
       "source_url": "후보의 url 그대로"
@@ -687,6 +768,9 @@ def main() -> int:
     if not candidates:
         print("[ERROR] No candidate articles fetched from RSS feeds.", file=sys.stderr)
         return 1
+
+    if not args.sample_without_llm:
+        enrich_candidates_with_article_specs(candidates, max_fetch=24)
 
     if args.sample_without_llm:
         curated = build_offline_sample(today_kst, candidates)

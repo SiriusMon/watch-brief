@@ -1,102 +1,103 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-seed-color-mode="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
-  <title>DAILY WATCH BRIEF — 나만의 아침 시계 매거진</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <meta name="referrer" content="no-referrer" />
+  <title>Watch Brief — 데일리 시계 브리핑</title>
   <link
-    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap"
     rel="stylesheet"
+    as="style"
+    crossorigin
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
   />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <header class="masthead">
-    <div class="masthead-inner">
-      <div class="brand-block">
-        <a href="#latest" class="brand-title" id="brandHomeLink">DAILY WATCH BRIEF</a>
-        <p class="brand-sub">개인 데일리 워치 아카이브 · 1,000만 원 이하 · 41mm 기준 · 마이크로브랜드 포함</p>
-      </div>
-
-      <div class="masthead-actions">
-        <nav class="view-tabs" aria-label="보기 전환">
-          <button type="button" class="tab-btn active" data-view="issue">날짜별 브리핑</button>
-          <button type="button" class="tab-btn" data-view="picks">
-            역대 추천 모아보기 <span class="tab-count" id="picksCountBadge">0</span>
+  <header class="app-bar">
+    <div class="app-bar-inner">
+      <div class="app-bar-left">
+        <a href="#latest" class="brand-logo" id="brandHomeLink">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>Watch Brief</span>
+        </a>
+        <nav class="seed-tabs" aria-label="메인 탭">
+          <button type="button" class="seed-tab active" data-view="issue">브리핑</button>
+          <button type="button" class="seed-tab" data-view="picks">
+            추천 모음 <span class="tab-num" id="picksCountBadge">0</span>
           </button>
         </nav>
-        <button type="button" class="icon-btn" id="themeToggle" title="라이트/다크 모드 전환" aria-label="테마 전환">
+      </div>
+
+      <div class="app-bar-right">
+        <span class="pref-caption">1,000만 원 이하 · 41mm 기준 · 파일럿 제외</span>
+        <button type="button" class="icon-btn" id="themeToggle" title="라이트/다크 모드" aria-label="테마 전환">
           <span id="themeIcon">☾</span>
         </button>
       </div>
     </div>
   </header>
 
-  <div class="layout">
-    <!-- Left Sidebar: Date Archive -->
-    <aside class="sidebar" id="archiveSidebar" aria-label="날짜별 아카이브">
-      <div class="sidebar-header">
-        <h2>아카이브</h2>
-        <span class="sidebar-meta" id="issueCountLabel">0호</span>
+  <div class="page-shell">
+    <!-- Left Flat Date Rail (Desktop) -->
+    <aside class="date-rail" id="archiveSidebar" aria-label="날짜별 아카이브">
+      <div class="rail-header">
+        <span class="rail-title">날짜별 아카이브</span>
+        <span class="rail-count" id="issueCountLabel">0</span>
       </div>
-      <div class="sidebar-search">
+      <div class="rail-search">
         <input
           type="search"
           id="archiveSearchInput"
-          placeholder="날짜, 브랜드, 모델 검색..."
+          placeholder="날짜, 브랜드 검색"
           aria-label="아카이브 검색"
         />
       </div>
-      <ul class="archive-list" id="archiveList">
-        <li class="archive-empty">불러오는 중...</li>
+      <ul class="date-list" id="archiveList">
+        <li class="rail-empty">불러오는 중...</li>
       </ul>
     </aside>
 
-    <!-- Main Content -->
-    <main class="content" id="mainContent">
+    <!-- Main Feed -->
+    <main class="main-feed" id="mainContent">
       <!-- Issue View -->
       <section id="issueView" class="view-section">
         <div class="mobile-date-bar">
-          <button type="button" class="nav-pill" id="prevIssueBtn" disabled>← 이전 호</button>
+          <button type="button" class="chip-btn" id="prevIssueBtn" disabled>이전</button>
           <select id="mobileDateSelect" aria-label="날짜 선택"></select>
-          <button type="button" class="nav-pill" id="nextIssueBtn" disabled>다음 호 →</button>
+          <button type="button" class="chip-btn" id="nextIssueBtn" disabled>다음</button>
         </div>
 
-        <div id="issueContainer" class="issue-container">
-          <div class="loading-state">오늘의 시계 브리핑을 불러오고 있습니다...</div>
+        <div id="issueContainer">
+          <div class="state-box">오늘의 브리핑을 불러오고 있습니다...</div>
         </div>
       </section>
 
-      <!-- All Picks Gallery View -->
+      <!-- All Picks Archive View -->
       <section id="picksView" class="view-section hidden">
-        <div class="section-header-bar">
-          <div>
-            <p class="eyebrow">CURATED ARCHIVE</p>
-            <h1 class="section-title">역대 오늘의 추천 시계</h1>
-            <p class="section-desc">매일 아침 선정된 추천 시계들이 날짜순으로 쌓입니다. 카드를 눌러 해당 날짜 브리핑으로 이동할 수 있습니다.</p>
-          </div>
-        </div>
+        <header class="view-header">
+          <h1 class="page-title">역대 추천 시계</h1>
+          <p class="page-desc">매일 선정된 시계들이 날짜순으로 기록됩니다.</p>
+        </header>
 
-        <div class="picks-toolbar">
+        <div class="picks-controls">
           <input
             type="search"
             id="picksSearchInput"
-            class="picks-search"
-            placeholder="브랜드, 모델명, 추천 사유 검색..."
+            class="seed-search"
+            placeholder="브랜드, 모델명, 무브먼트 검색"
             aria-label="추천 시계 검색"
           />
-          <div class="filter-pills" id="picksFilterPills">
-            <button type="button" class="pill active" data-filter="ALL">전체</button>
-            <button type="button" class="pill" data-filter="MICRO">마이크로브랜드</button>
-            <button type="button" class="pill" data-filter="툴">툴/필드</button>
-            <button type="button" class="pill" data-filter="다이버">다이버</button>
-            <button type="button" class="pill" data-filter="크로노">크로노그래프</button>
-            <button type="button" class="pill" data-filter="스포츠스틸">스포츠스틸</button>
-            <button type="button" class="pill" data-filter="드레스">드레스</button>
-            <button type="button" class="pill" data-filter="GMT">GMT</button>
+          <div class="chip-group" id="picksFilterPills">
+            <button type="button" class="filter-chip active" data-filter="ALL">전체</button>
+            <button type="button" class="filter-chip" data-filter="MICRO">마이크로브랜드</button>
+            <button type="button" class="filter-chip" data-filter="툴">툴/필드</button>
+            <button type="button" class="filter-chip" data-filter="다이버">다이버</button>
+            <button type="button" class="filter-chip" data-filter="크로노">크로노그래프</button>
+            <button type="button" class="filter-chip" data-filter="스포츠스틸">스포츠스틸</button>
+            <button type="button" class="filter-chip" data-filter="드레스">드레스</button>
+            <button type="button" class="filter-chip" data-filter="GMT">GMT</button>
           </div>
         </div>
 
@@ -106,7 +107,8 @@
   </div>
 
   <footer class="site-footer">
-    <p>Daily Watch Brief · 평일 아침 자동 업데이트 · 키보드 <kbd>←</kbd> <kbd>→</kbd> 로 날짜 이동</p>
+    <span>Watch Brief · 평일 오전 8시 자동 업데이트</span>
+    <span class="footer-hint">키보드 <kbd>←</kbd> <kbd>→</kbd> 날짜 이동</span>
   </footer>
 
   <script src="./app.js"></script>
