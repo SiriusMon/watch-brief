@@ -73,6 +73,11 @@
     return `${parts[0]}년 ${Number(parts[1])}월 ${Number(parts[2])}일 ${dayKo || ""}`.trim();
   }
 
+  function isUnknownValue(val) {
+    const s = String(val ?? "").trim();
+    return !s || s === "미공개" || s === "확인 필요" || s === "원문 확인" || s === "가격 미공개";
+  }
+
   function cleanSpec(val, fallback = "미공개") {
     const s = String(val ?? "").trim();
     if (!s || s === "확인 필요" || s === "원문 확인") return fallback;
@@ -244,9 +249,16 @@
       ? `<div class="sample-notice">프리뷰 모드입니다. GitHub Actions에서 첫 실행을 완료하면 실제 큐레이션으로 교체됩니다.</div>`
       : "";
 
-    const pickPriceKrw = cleanSpec(pick.price_krw_est, "가격 미공개");
-    const pickPriceOrig = cleanSpec(pick.price_original, "");
-    const showOrig = pickPriceOrig && pickPriceOrig !== "미공개" && pickPriceOrig !== pickPriceKrw;
+    const hasKnownKrw = !isUnknownValue(pick.price_krw_est);
+    const hasKnownOrig = !isUnknownValue(pick.price_original);
+    const pickPriceUnknown = !hasKnownKrw && !hasKnownOrig;
+    const pickPriceKrw = hasKnownKrw
+      ? String(pick.price_krw_est).trim()
+      : hasKnownOrig
+        ? String(pick.price_original).trim()
+        : "가격 정보 미공개";
+    const pickPriceOrig = hasKnownOrig ? String(pick.price_original).trim() : "";
+    const showOrig = hasKnownKrw && hasKnownOrig && pickPriceOrig !== pickPriceKrw;
 
     const prosHtml = (pick.pros || []).map((p) => `<li>${escapeHtml(p)}</li>`).join("");
     const consHtml = (pick.cons || []).map((c) => `<li>${escapeHtml(c)}</li>`).join("");
@@ -344,7 +356,7 @@
         <h3 class="pick-model">${escapeHtml(pick.model || "")}</h3>
 
         <div class="pick-price-row">
-          <span class="pick-price-main">${escapeHtml(pickPriceKrw)}</span>
+          <span class="pick-price-main ${pickPriceUnknown ? "is-unknown" : ""}">${escapeHtml(pickPriceKrw)}</span>
           ${showOrig ? `<span class="pick-price-orig">(${escapeHtml(pickPriceOrig)})</span>` : ""}
         </div>
 
@@ -442,7 +454,11 @@
     els.picksGrid.innerHTML = filtered
       .map((p) => {
         const url = safeUrl(p.source_url);
-        const priceKrw = cleanSpec(p.price_krw_est, "가격 미공개");
+        const priceKrw = !isUnknownValue(p.price_krw_est)
+          ? String(p.price_krw_est).trim()
+          : !isUnknownValue(p.price_original)
+            ? String(p.price_original).trim()
+            : "가격 정보 미공개";
         return `
           <article class="pick-tile">
             <div class="pick-tile-photo">

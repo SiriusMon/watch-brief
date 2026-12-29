@@ -555,6 +555,12 @@ select {
   color: var(--seed-color-fg-neutral);
 }
 
+.pick-price-main.is-unknown {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--seed-color-fg-neutral-subtle);
+}
+
 .pick-price-orig {
   font-size: 13px;
   color: var(--seed-color-fg-neutral-subtle);

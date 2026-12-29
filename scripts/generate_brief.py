@@ -156,27 +156,31 @@ def fetch_article_details(page_url: str) -> tuple[str, str, list[dict[str, str]]
         if not paragraphs:
             return og_image, "", article_images
 
-        # Keep intro paragraphs + any spec/price paragraphs (mm, USD/EUR/CHF, water resistance, caliber)
+        # Keep intro paragraphs + tail paragraphs (where Pricing & Availability usually live) + spec paragraphs
         spec_pattern = re.compile(
-            r"(\$|€|£|CHF|USD|EUR|price|retail|\b\d{2}(?:\.\d)?\s?mm\b|lug[- ]to[- ]lug|caliber|calibre|movement|power reserve|water[- ]resistan|\b\d{2,3}\s?m\b|\b\d{1,2}\s?atm\b|\b\d{1,2}\s?bar\b)",
+            r"(\$|€|£|CHF|USD|EUR|price|pricing|retail|availab|\b\d{2}(?:\.\d)?\s?mm\b|lug[- ]to[- ]lug|caliber|calibre|movement|power reserve|water[- ]resistan|\b\d{2,3}\s?m\b|\b\d{1,2}\s?atm\b|\b\d{1,2}\s?bar\b)",
             re.IGNORECASE,
         )
         selected: list[str] = []
         seen_p: set[str] = set()
-        for p in paragraphs[:6]:
+        for p in paragraphs[:5]:
             if p not in seen_p:
                 selected.append(p)
                 seen_p.add(p)
-        for p in paragraphs[6:]:
+        for p in paragraphs[-4:]:
+            if p not in seen_p:
+                selected.append(p)
+                seen_p.add(p)
+        for p in paragraphs[5:-4] if len(paragraphs) > 9 else []:
             if spec_pattern.search(p) and p not in seen_p:
                 selected.append(p)
                 seen_p.add(p)
-            if sum(len(x) for x in selected) >= 2200:
+            if sum(len(x) for x in selected) >= 2600:
                 break
 
         joined = " ".join(selected)
-        if len(joined) > 2200:
-            joined = joined[:2199].rstrip() + "…"
+        if len(joined) > 2600:
+            joined = joined[:2599].rstrip() + "…"
         return og_image, joined, article_images
     except Exception:
         return "", "", []
