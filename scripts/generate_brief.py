@@ -42,8 +42,10 @@ USER_AGENT = (
 )
 
 DEFAULT_MODELS = [
+    "gemini-flash-latest",
+    "gemini-flash-lite-latest",
+    "gemini-3-flash-preview",
     "gemini-2.5-flash",
-    "gemini-2.0-flash",
 ]
 
 
@@ -368,43 +370,106 @@ def build_gemini_prompt(
 """
 
 
+def discover_available_flash_models(api_key: str) -> list[str]:
+    """Query Gemini ListModels to dynamically discover active Flash models for this key."""
+    url = "https://generativelanguage.googleapis.com/v1beta/models"
+    try:
+        resp = requests.get(url, headers={"x-goog-api-key": api_key}, timeout=20)
+        if not resp.ok:
+            print(
+                f"[WARN] ListModels returned HTTP {resp.status_code}: {resp.text[:200]}",
+                file=sys.stderr,
+            )
+            return []
+        raw_models = resp.json().get("models", [])
+    except Exception as exc:
+        print(f"[WARN] ListModels failed: {exc}", file=sys.stderr)
+        return []
+
+    candidates: list[str] = []
+    skip_tokens = ("image", "audio", "tts", "embedding", "aqa", "robotics", "computer-use", "live")
+    for m in raw_models:
+        methods = m.get("supportedGenerationMethods") or []
+        if "generateContent" not in methods:
+            continue
+        name = (m.get("name") or "").removeprefix("models/")
+        lower = name.lower()
+        if "flash" not in lower:
+            continue
+        if any(tok in lower for tok in skip_tokens):
+            continue
+        candidates.append(name)
+
+    def rank_model(name: str) -> tuple[int, float, int, str]:
+        lower = name.lower()
+        # Prefer rolling alias gemini-flash-latest first
+        if lower == "gemini-flash-latest":
+            return (0, 999.0, 0, lower)
+        if lower == "gemini-flash-lite-latest":
+            return (2, 999.0, 1, lower)
+        # Extract version number e.g. 3.8, 3.0, 2.5
+        match = re.search(r"gemini-(\d+(?:\.\d+)?)", lower)
+        ver = float(match.group(1)) if match else 0.0
+        is_lite = 1 if "lite" in lower else 0
+        is_preview = 1 if ("preview" in lower or "exp" in lower) else 0
+        return (1, -ver, is_lite * 2 + is_preview, lower)
+
+    ranked = sorted(set(candidates), key=rank_model)
+    if ranked:
+        print(f"[INFO] Discovered active Flash models: {ranked[:8]}")
+    return ranked
+
+
 def call_gemini(prompt: str, api_key: str, preferred_model: str | None = None) -> dict[str, Any]:
-    models = []
-    if preferred_model:
-        models.append(preferred_model)
-    for m in DEFAULT_MODELS:
-        if m not in models:
+    discovered = discover_available_flash_models(api_key)
+    models: list[str] = []
+    for m in ([preferred_model] if preferred_model else []) + discovered + DEFAULT_MODELS:
+        if m and m not in models:
             models.append(m)
 
-    last_error: Exception | None = None
-    for model in models:
-        endpoint = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={api_key}"
-        )
-        payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": 0.4,
-                "responseMimeType": "application/json",
-            },
-        }
-        try:
-            print(f"[INFO] Calling Gemini model: {model}")
-            resp = requests.post(endpoint, json=payload, timeout=90)
-            if resp.status_code == 404:
-                print(f"[WARN] Model {model} returned 404, trying fallback...", file=sys.stderr)
-                continue
-            resp.raise_for_status()
-            data = resp.json()
-            text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-            # Strip markdown code fences if present
-            text = re.sub(r"^```(?:json)?\s*", "", text)
-            text = re.sub(r"\s*```$", "", text)
-            return json.loads(text)
-        except Exception as exc:
-            last_error = exc
-            print(f"[WARN] Gemini call failed for {model}: {exc}", file=sys.stderr)
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": api_key,
+    }
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.4,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    endpoints_to_try = [
+        ("Gemini API", "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"),
+        ("Vertex AI Express", "https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent"),
+    ]
+
+    last_error = "No models attempted"
+    for provider_name, template in endpoints_to_try:
+        # Only try Vertex AI Express fallback if Gemini API discovered 0 models (e.g. Vertex-only AQ key)
+        if provider_name == "Vertex AI Express" and discovered:
+            break
+        for model in models[:8]:
+            endpoint = template.format(model=model)
+            try:
+                print(f"[INFO] Calling {provider_name} model: {model}")
+                resp = requests.post(endpoint, headers=headers, json=payload, timeout=90)
+                if not resp.ok:
+                    snippet = resp.text[:240].replace("\n", " ")
+                    last_error = f"{provider_name} {model} HTTP {resp.status_code}: {snippet}"
+                    print(f"[WARN] {last_error}", file=sys.stderr)
+                    continue
+                data = resp.json()
+                parts = data["candidates"][0]["content"]["parts"]
+                # Skip thought parts if thinking model includes them
+                text_chunks = [p.get("text", "") for p in parts if not p.get("thought") and p.get("text")]
+                text = ("".join(text_chunks) or parts[-1].get("text", "")).strip()
+                text = re.sub(r"^```(?:json)?\s*", "", text)
+                text = re.sub(r"\s*```$", "", text)
+                return json.loads(text)
+            except Exception as exc:
+                last_error = f"{provider_name} {model} error: {exc}"
+                print(f"[WARN] {last_error}", file=sys.stderr)
 
     raise RuntimeError(f"All Gemini models failed. Last error: {last_error}")
 
