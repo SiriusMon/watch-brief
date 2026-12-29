@@ -6,81 +6,79 @@
   <meta name="robots" content="noindex, nofollow, noarchive" />
   <meta name="referrer" content="no-referrer" />
   <title>Watch Brief — 데일리 시계 브리핑</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     rel="stylesheet"
     as="style"
     crossorigin
     href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
   />
-  <link rel="stylesheet" href="./style.css?v=4" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./style.css?v=5" />
 </head>
 <body>
-  <header class="app-bar">
-    <div class="app-bar-inner">
-      <div class="app-bar-left">
-        <a href="#latest" class="brand-logo" id="brandHomeLink">
-          <span class="brand-dot" aria-hidden="true"></span>
-          <span>Watch Brief</span>
-        </a>
+  <!-- Two-Tier Sticky Header (Sirius Design System V0.1) -->
+  <header class="site-header">
+    <div class="app-bar">
+      <div class="app-bar-inner">
+        <div class="brand-group">
+          <a href="#latest" class="brand-logo" id="brandHomeLink">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <span>Watch Brief</span>
+          </a>
+          <span class="brand-ko">1,000만 원 이하 · 41mm 기준 · 파일럿 제외</span>
+        </div>
+
         <nav class="seed-tabs" aria-label="메인 탭">
           <button type="button" class="seed-tab active" data-view="issue">브리핑</button>
           <button type="button" class="seed-tab" data-view="picks">
             추천 모음 <span class="tab-num" id="picksCountBadge">0</span>
           </button>
         </nav>
-      </div>
 
-      <div class="app-bar-right">
-        <span class="pref-caption">1,000만 원 이하 · 41mm 기준 · 파일럿 제외</span>
-        <button type="button" class="icon-btn" id="themeToggle" title="라이트/다크 모드" aria-label="테마 전환">
-          <span id="themeIcon">☾</span>
-        </button>
+        <div class="app-bar-right">
+          <button type="button" class="icon-btn" id="themeToggle" title="라이트/다크 모드" aria-label="테마 전환">
+            <span id="themeIcon">☾</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Horizontal Scrollable Date Strip (Unified Desktop + Mobile) -->
+    <div class="date-strip" id="dateStripBar" aria-label="날짜별 아카이브">
+      <div class="date-strip-inner">
+        <div class="date-strip-scroll" id="archiveStrip">
+          <span class="strip-loading">불러오는 중...</span>
+        </div>
+        <div class="date-strip-controls">
+          <button type="button" class="strip-nav-btn" id="prevIssueBtn" title="이전 호 (←)" aria-label="이전 호" disabled>‹</button>
+          <button type="button" class="strip-nav-btn" id="nextIssueBtn" title="다음 호 (→)" aria-label="다음 호" disabled>›</button>
+          <select id="archiveSelect" class="strip-select" aria-label="전체 아카이브 날짜 선택"></select>
+        </div>
       </div>
     </div>
   </header>
 
-  <div class="page-shell">
-    <!-- Left Flat Date Rail (Desktop) -->
-    <aside class="date-rail" id="archiveSidebar" aria-label="날짜별 아카이브">
-      <div class="rail-header">
-        <span class="rail-title">날짜별 아카이브</span>
-        <span class="rail-count" id="issueCountLabel">0</span>
+  <main class="reader-stage" id="mainContent">
+    <!-- Daily Issue View -->
+    <section id="issueView" class="view-section">
+      <div id="issueContainer">
+        <div class="state-box">오늘의 시계 브리핑을 불러오고 있습니다...</div>
       </div>
-      <div class="rail-search">
-        <input
-          type="search"
-          id="archiveSearchInput"
-          placeholder="날짜, 브랜드 검색"
-          aria-label="아카이브 검색"
-        />
-      </div>
-      <ul class="date-list" id="archiveList">
-        <li class="rail-empty">불러오는 중...</li>
-      </ul>
-    </aside>
+    </section>
 
-    <!-- Main Feed -->
-    <main class="main-feed" id="mainContent">
-      <!-- Issue View -->
-      <section id="issueView" class="view-section">
-        <div class="mobile-date-bar">
-          <button type="button" class="chip-btn" id="prevIssueBtn" disabled>이전</button>
-          <select id="mobileDateSelect" aria-label="날짜 선택"></select>
-          <button type="button" class="chip-btn" id="nextIssueBtn" disabled>다음</button>
-        </div>
-
-        <div id="issueContainer">
-          <div class="state-box">오늘의 브리핑을 불러오고 있습니다...</div>
-        </div>
-      </section>
-
-      <!-- All Picks Archive View -->
-      <section id="picksView" class="view-section hidden">
+    <!-- All Picks Archive -->
+    <section id="picksView" class="view-section hidden">
+      <div class="prose-col">
         <header class="view-header">
-          <h1 class="page-title">역대 추천 시계</h1>
+          <p class="mono-kicker">PICK ARCHIVE</p>
+          <h1 class="page-title">역대 오늘의 추천 시계</h1>
           <p class="page-desc">매일 선정된 시계들이 날짜순으로 기록됩니다.</p>
         </header>
-
         <div class="picks-controls">
           <input
             type="search"
@@ -100,17 +98,18 @@
             <button type="button" class="filter-chip" data-filter="GMT">GMT</button>
           </div>
         </div>
-
-        <div id="picksGrid" class="picks-grid"></div>
-      </section>
-    </main>
-  </div>
+      </div>
+      <div id="picksGrid" class="picks-grid wide-grid"></div>
+    </section>
+  </main>
 
   <footer class="site-footer">
-    <span>Watch Brief · 평일 오전 8시 자동 업데이트</span>
-    <span class="footer-hint">키보드 <kbd>←</kbd> <kbd>→</kbd> 날짜 이동</span>
+    <div class="site-footer-inner">
+      <span class="mono-text">Watch Brief · Sirius Design System V0.1 · 평일 오전 8시 자동 업데이트</span>
+      <span class="footer-hint">키보드 <kbd>←</kbd> <kbd>→</kbd> 날짜 이동</span>
+    </div>
   </footer>
 
-  <script src="./app.js?v=4"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>

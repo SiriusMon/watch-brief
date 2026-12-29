@@ -7,14 +7,13 @@
     releaseFilter: "ALL",
     picksFilter: "ALL",
     picksQuery: "",
-    archiveQuery: "",
     issueCache: new Map(),
   };
 
   const els = {
-    archiveList: document.getElementById("archiveList"),
-    archiveSearchInput: document.getElementById("archiveSearchInput"),
-    issueCountLabel: document.getElementById("issueCountLabel"),
+    archiveStrip: document.getElementById("archiveStrip"),
+    archiveSelect: document.getElementById("archiveSelect"),
+    dateStripBar: document.getElementById("dateStripBar"),
     picksCountBadge: document.getElementById("picksCountBadge"),
     issueView: document.getElementById("issueView"),
     picksView: document.getElementById("picksView"),
@@ -22,7 +21,6 @@
     picksGrid: document.getElementById("picksGrid"),
     picksSearchInput: document.getElementById("picksSearchInput"),
     picksFilterPills: document.getElementById("picksFilterPills"),
-    mobileDateSelect: document.getElementById("mobileDateSelect"),
     prevIssueBtn: document.getElementById("prevIssueBtn"),
     nextIssueBtn: document.getElementById("nextIssueBtn"),
     themeToggle: document.getElementById("themeToggle"),
@@ -58,19 +56,17 @@
     return /^https?:\/\//i.test(trimmed) ? trimmed : "";
   }
 
-  function formatKoDate(dateStr, dayKo) {
+  function formatShortDate(dateStr, dayKo) {
     const parts = String(dateStr || "").split("-");
     if (parts.length !== 3) return dateStr;
-    const m = Number(parts[1]);
-    const d = Number(parts[2]);
     const shortDay = dayKo ? dayKo.slice(0, 1) : "";
-    return shortDay ? `${m}월 ${d}일 (${shortDay})` : `${m}월 ${d}일`;
+    return shortDay ? `${parts[1]}.${parts[2]} (${shortDay})` : `${parts[1]}.${parts[2]}`;
   }
 
   function formatFullKoDate(dateStr, dayKo) {
     const parts = String(dateStr || "").split("-");
     if (parts.length !== 3) return dateStr;
-    return `${parts[0]}년 ${Number(parts[1])}월 ${Number(parts[2])}일 ${dayKo || ""}`.trim();
+    return `${parts[0]}.${parts[1]}.${parts[2]} ${dayKo || ""}`.trim();
   }
 
   function isUnknownValue(val) {
@@ -128,7 +124,6 @@
     });
   }
 
-  // SEED Color Mode
   function initTheme() {
     const saved = localStorage.getItem("watchBriefTheme");
     const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -141,7 +136,6 @@
     localStorage.setItem("watchBriefTheme", mode);
   }
 
-  // Tabs
   function switchView(view, updateHash = true) {
     state.activeView = view;
     els.tabButtons.forEach((btn) => {
@@ -149,6 +143,7 @@
     });
     els.issueView.classList.toggle("hidden", view !== "issue");
     els.picksView.classList.toggle("hidden", view !== "picks");
+    els.dateStripBar.classList.toggle("hidden", view !== "issue");
 
     if (view === "picks") {
       renderPicksGrid();
@@ -158,59 +153,45 @@
     }
   }
 
-  // Sidebar Date Rail
-  function renderArchiveSidebar() {
+  function renderDateStrip() {
     const issues = state.index.issues || [];
-    els.issueCountLabel.textContent = `${issues.length}건`;
     els.picksCountBadge.textContent = String((state.index.picks || []).length);
 
-    const q = state.archiveQuery.trim().toLowerCase();
-    const filtered = q
-      ? issues.filter((i) =>
-          `${i.date} ${i.headline} ${i.pick_title} ${i.pick_genre}`.toLowerCase().includes(q)
-        )
-      : issues;
-
-    if (!filtered.length) {
-      els.archiveList.innerHTML = `<li class="rail-empty">검색 결과가 없습니다.</li>`;
-    } else {
-      els.archiveList.innerHTML = filtered
-        .map((item) => {
-          const active = item.date === state.currentDate && state.activeView === "issue";
-          return `
-            <li>
-              <button type="button" class="date-item ${active ? "active" : ""}" data-date="${escapeHtml(item.date)}">
-                <div class="date-item-top">
-                  <span>${escapeHtml(formatKoDate(item.date, item.day_of_week_ko))}</span>
-                  <span class="date-item-no">No.${item.edition_number || 1}</span>
-                </div>
-                <div class="date-item-sub">${escapeHtml(item.pick_title || item.headline)}</div>
-              </button>
-            </li>
-          `;
-        })
-        .join("");
-
-      els.archiveList.querySelectorAll(".date-item").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          switchView("issue", false);
-          loadIssue(btn.dataset.date);
-        });
-      });
+    if (!issues.length) {
+      els.archiveStrip.innerHTML = `<span class="strip-loading">발행된 호가 없습니다</span>`;
+      return;
     }
 
-    els.mobileDateSelect.innerHTML = issues
+    els.archiveStrip.innerHTML = issues
+      .slice(0, 12)
+      .map((item, idx) => {
+        const active = item.date === state.currentDate;
+        const sep = idx > 0 ? `<span class="strip-sep">|</span>` : "";
+        return `
+          ${sep}
+          <button type="button" class="strip-item ${active ? "active" : ""}" data-date="${escapeHtml(item.date)}">
+            ${active ? `<span class="strip-dot" aria-hidden="true"></span>` : ""}
+            <span>${escapeHtml(formatShortDate(item.date, item.day_of_week_ko))} No.${item.edition_number || 1}</span>
+            <span class="strip-item-label">— ${escapeHtml(item.pick_title || item.headline)}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    els.archiveStrip.querySelectorAll(".strip-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        switchView("issue", false);
+        loadIssue(btn.dataset.date);
+      });
+    });
+
+    els.archiveSelect.innerHTML = issues
       .map(
         (i) =>
-          `<option value="${escapeHtml(i.date)}" ${i.date === state.currentDate ? "selected" : ""}>${escapeHtml(formatKoDate(i.date, i.day_of_week_ko))} · No.${i.edition_number || 1}</option>`
+          `<option value="${escapeHtml(i.date)}" ${i.date === state.currentDate ? "selected" : ""}>No.${i.edition_number || 1} · ${escapeHtml(i.date)}</option>`
       )
       .join("");
 
-    updatePrevNextButtons();
-  }
-
-  function updatePrevNextButtons() {
-    const issues = state.index.issues || [];
     const idx = issues.findIndex((i) => i.date === state.currentDate);
     els.prevIssueBtn.disabled = idx < 0 || idx >= issues.length - 1;
     els.nextIssueBtn.disabled = idx <= 0;
@@ -224,16 +205,16 @@
     if (targetIdx >= 0 && targetIdx < issues.length) {
       switchView("issue", false);
       loadIssue(issues[targetIdx].date);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
 
-  // Load Issue
   async function loadIssue(dateStr) {
     if (!dateStr) return;
     state.currentDate = dateStr;
     state.releaseFilter = "ALL";
     history.replaceState(null, "", `#${dateStr}`);
-    renderArchiveSidebar();
+    renderDateStrip();
 
     if (state.issueCache.has(dateStr)) {
       state.currentIssue = state.issueCache.get(dateStr);
@@ -249,7 +230,7 @@
       state.issueCache.set(dateStr, issue);
       state.currentIssue = issue;
       renderCurrentIssue();
-    } catch (err) {
+    } catch {
       els.issueContainer.innerHTML = `<div class="state-box">${escapeHtml(dateStr)} 브리핑을 불러오지 못했습니다.</div>`;
     }
   }
@@ -270,7 +251,7 @@
     const majorCount = allReleases.length - microCount;
 
     const sampleNotice = issue.is_sample
-      ? `<div class="sample-notice">프리뷰 모드입니다. GitHub Actions에서 첫 실행을 완료하면 실제 큐레이션으로 교체됩니다.</div>`
+      ? `<div class="sample-notice">프리뷰 모드입니다. GitHub Actions 첫 실행이 완료되면 실제 큐레이션으로 교체됩니다.</div>`
       : "";
 
     const hasKnownKrw = !isUnknownValue(pick.price_krw_est);
@@ -306,9 +287,7 @@
             if (mvmt && mvmt !== "미공개") specParts.push(`<span>${escapeHtml(mvmt)}</span>`);
 
             const rowTag = url ? "a" : "article";
-            const linkAttrs = url
-              ? `href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"`
-              : "";
+            const linkAttrs = url ? `href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"` : "";
 
             return `
               <${rowTag} class="release-row" ${linkAttrs}>
@@ -348,59 +327,58 @@
 
     els.issueContainer.innerHTML = `
       ${sampleNotice}
+
       <header class="issue-header">
-        <div class="issue-meta">
-          <strong>No.${issue.edition_number || 1}</strong>
-          <span>·</span>
-          <span>${escapeHtml(formatFullKoDate(issue.date, issue.day_of_week_ko))}</span>
-          <span>·</span>
-          <span>${escapeHtml(issue.fetched_sources_count ?? 11)}개 매체 수집</span>
-        </div>
+        <p class="issue-meta">No.${issue.edition_number || 1} · ${escapeHtml(formatFullKoDate(issue.date, issue.day_of_week_ko))} · ${escapeHtml(issue.fetched_sources_count ?? 11)}개 매체 수집</p>
         <h1 class="issue-headline">${escapeHtml(issue.headline || "")}</h1>
         <p class="issue-note">${escapeHtml(issue.editorial_note || "")}</p>
       </header>
 
-      <section class="section-block">
-        <div class="section-top">
-          <h2 class="section-title">오늘의 추천 시계</h2>
-        </div>
-
+      <figure class="wide-hero-figure">
         <div class="pick-photo-wrap">
           ${renderImage(pick.image_url, `${pick.brand} ${pick.model}`)}
         </div>
+        <figcaption class="hero-caption">${escapeHtml(pick.brand || "")} ${escapeHtml(pick.model || "")}${pick.source_name ? ` · ${escapeHtml(pick.source_name)}` : ""}</figcaption>
+      </figure>
 
-        <div class="badge-line">
-          <span class="seed-badge ${pick.is_microbrand ? "brand" : "neutral"}">
-            ${pick.is_microbrand ? "마이크로브랜드" : "메이저"}
-          </span>
-          ${pick.genre ? `<span class="seed-badge neutral">${escapeHtml(pick.genre)}</span>` : ""}
-        </div>
+      <div class="prose-col">
+        <div class="pick-header-frame">
+          <div class="pick-header-top">
+            <span class="mono-kicker">오늘의 추천 시계</span>
+            <div class="badge-line">
+              <span class="seed-badge ${pick.is_microbrand ? "brand" : "neutral"}">
+                ${pick.is_microbrand ? "마이크로브랜드" : "메이저"}
+              </span>
+              ${pick.genre ? `<span class="seed-badge neutral">${escapeHtml(pick.genre)}</span>` : ""}
+            </div>
+          </div>
 
-        <div class="pick-brand">${escapeHtml(pick.brand || "")}</div>
-        <h3 class="pick-model">${escapeHtml(pick.model || "")}</h3>
+          <div class="pick-brand">${escapeHtml(pick.brand || "")}</div>
+          <h2 class="pick-model">${escapeHtml(pick.model || "")}</h2>
 
-        <div class="pick-price-row">
-          <span class="pick-price-main ${pickPriceUnknown ? "is-unknown" : ""}">${escapeHtml(pickPriceKrw)}</span>
-          ${showOrig ? `<span class="pick-price-orig">(${escapeHtml(pickPriceOrig)})</span>` : ""}
-        </div>
+          <div class="pick-price-row">
+            <span class="pick-price-main ${pickPriceUnknown ? "is-unknown" : ""}">${escapeHtml(pickPriceKrw)}</span>
+            ${showOrig ? `<span class="pick-price-orig">(${escapeHtml(pickPriceOrig)})</span>` : ""}
+          </div>
 
-        <div class="spec-row">
-          <div class="spec-cell">
-            <span class="spec-label">케이스</span>
-            <span class="spec-value">${escapeHtml(cleanSpec(pick.case_size))}</span>
-          </div>
-          <div class="spec-cell">
-            <span class="spec-label">무브먼트</span>
-            <span class="spec-value">${escapeHtml(cleanSpec(pick.movement))}</span>
-          </div>
-          <div class="spec-cell">
-            <span class="spec-label">방수</span>
-            <span class="spec-value">${escapeHtml(cleanSpec(pick.water_resistance))}</span>
-          </div>
-          <div class="spec-cell">
-            <span class="spec-label">출처</span>
-            <span class="spec-value">${escapeHtml(pick.source_name || "-")}</span>
-          </div>
+          <dl class="spec-row">
+            <div>
+              <dt>케이스</dt>
+              <dd>${escapeHtml(cleanSpec(pick.case_size))}</dd>
+            </div>
+            <div>
+              <dt>무브먼트</dt>
+              <dd>${escapeHtml(cleanSpec(pick.movement))}</dd>
+            </div>
+            <div>
+              <dt>방수</dt>
+              <dd>${escapeHtml(cleanSpec(pick.water_resistance))}</dd>
+            </div>
+            <div>
+              <dt>출처</dt>
+              <dd>${escapeHtml(pick.source_name || "-")}</dd>
+            </div>
+          </dl>
         </div>
 
         <div class="pick-rationale-wrap">${renderReadableParagraphs(pick.why_picked || "", "pick-rationale")}</div>
@@ -424,22 +402,21 @@
               : ""
           }
         </div>
-      </section>
 
-      <section class="section-block">
-        <div class="section-top">
-          <h2 class="section-title">신제품 브리핑 <span class="count-muted">${allReleases.length}</span></h2>
+        <section class="prose-section">
+          <div class="section-top">
+            <h2 class="section-title">신제품 브리핑 <span class="count-muted">${allReleases.length}</span></h2>
+          </div>
           <div class="chip-group" id="releaseFilterPills">
             <button type="button" class="filter-chip ${state.releaseFilter === "ALL" ? "active" : ""}" data-rfilter="ALL">전체 ${allReleases.length}</button>
             <button type="button" class="filter-chip ${state.releaseFilter === "MICRO" ? "active" : ""}" data-rfilter="MICRO">마이크로브랜드 ${microCount}</button>
             <button type="button" class="filter-chip ${state.releaseFilter === "MAJOR" ? "active" : ""}" data-rfilter="MAJOR">메이저 ${majorCount}</button>
           </div>
-        </div>
-
-        <div class="release-feed">
-          ${releasesHtml}
-        </div>
-      </section>
+          <div class="release-feed">
+            ${releasesHtml}
+          </div>
+        </section>
+      </div>
     `;
 
     wireImageFallbacks(els.issueContainer);
@@ -452,7 +429,6 @@
     });
   }
 
-  // Picks Archive Grid
   function renderPicksGrid() {
     const picks = state.index.picks || [];
     const q = state.picksQuery.trim().toLowerCase();
@@ -490,7 +466,7 @@
             </div>
             <div>
               <div class="pick-tile-meta">
-                <span>${escapeHtml(formatKoDate(p.date, p.day_of_week_ko))}</span>
+                <span class="mono-text">${escapeHtml(formatShortDate(p.date, p.day_of_week_ko))}</span>
                 <span>·</span>
                 ${
                   p.is_microbrand
@@ -504,12 +480,8 @@
             </div>
             <p class="pick-tile-why">${escapeHtml(p.why_picked || "")}</p>
             <div class="pick-tile-links">
-              <button type="button" class="text-action jump-issue-btn" data-date="${escapeHtml(p.date)}">이날 브리핑 보기</button>
-              ${
-                url
-                  ? `<a class="text-action muted" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">원문 ↗</a>`
-                  : ""
-              }
+              <button type="button" class="text-action jump-issue-btn" data-date="${escapeHtml(p.date)}">이날 브리핑 보기 →</button>
+              ${url ? `<a class="text-action muted" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">원문 ↗</a>` : ""}
             </div>
           </article>
         `;
@@ -544,15 +516,7 @@
       if (latest) loadIssue(latest.date);
     });
 
-    els.archiveSearchInput.addEventListener("input", (e) => {
-      state.archiveQuery = e.target.value;
-      renderArchiveSidebar();
-    });
-
-    els.mobileDateSelect.addEventListener("change", (e) => {
-      loadIssue(e.target.value);
-    });
-
+    els.archiveSelect.addEventListener("change", (e) => loadIssue(e.target.value));
     els.prevIssueBtn.addEventListener("click", () => navigateRelative(-1));
     els.nextIssueBtn.addEventListener("click", () => navigateRelative(1));
 
@@ -588,13 +552,12 @@
       state.index = await resp.json();
     } catch {
       els.issueContainer.innerHTML = `<div class="state-box">아직 발행된 브리핑이 없습니다.</div>`;
-      els.archiveList.innerHTML = `<li class="rail-empty">내역 없음</li>`;
       return;
     }
 
     const issues = state.index.issues || [];
     if (!issues.length) {
-      renderArchiveSidebar();
+      renderDateStrip();
       els.issueContainer.innerHTML = `<div class="state-box">아직 발행된 호가 없습니다.</div>`;
       return;
     }
@@ -602,7 +565,7 @@
     const hash = window.location.hash.replace(/^#/, "");
     if (hash === "picks") {
       state.currentDate = issues[0].date;
-      renderArchiveSidebar();
+      renderDateStrip();
       switchView("picks", false);
       return;
     }
