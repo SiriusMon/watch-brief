@@ -9,6 +9,7 @@ structured JSON files under docs/data/ for the static archive web app.
 from __future__ import annotations
 
 import argparse
+import base64
 import calendar
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
@@ -144,7 +145,7 @@ def fetch_article_details(page_url: str) -> tuple[str, str, list[dict[str, str]]
             seen_img_urls.add(src)
             alt = (img.get("alt") or img.get("title") or "").strip()
             article_images.append({"url": src, "alt": alt})
-            if len(article_images) >= 24:
+            if len(article_images) >= 40:
                 break
 
         paragraphs = [
@@ -225,18 +226,71 @@ def _score_image_for_watch(img_url: str, alt_text: str, brand_toks: list[str], m
     return score
 
 
-def verify_and_match_images(curated: dict[str, Any], candidates: list[dict[str, Any]]) -> None:
-    """Ensure every selected watch shows an image matching its actual brand/model (especially on roundup articles)."""
-    by_url = {normalize_url(c["url"]): c for c in candidates}
-    items = [curated.get("pick_of_the_day")] + list(curated.get("releases") or [])
+SUPPORTED_VISION_MIMES = {"image/jpeg", "image/png", "image/webp"}
 
-    for item in items:
-        if not isinstance(item, dict):
-            continue
+
+def download_image_for_vision(url: str) -> tuple[str, str] | None:
+    """Download an image (no Referer) and return (mime_type, base64_data) if Vision-compatible."""
+    if not is_valid_image_url(url):
+        return None
+    try:
+        resp = requests.get(
+            url,
+            headers={"User-Agent": USER_AGENT},
+            timeout=8,
+            stream=True,
+        )
+        resp.raise_for_status()
+        raw_ct = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if raw_ct == "image/jpg":
+            raw_ct = "image/jpeg"
+        if raw_ct not in SUPPORTED_VISION_MIMES:
+            return None
+        chunks = []
+        total = 0
+        for chunk in resp.iter_content(chunk_size=32768):
+            if not chunk:
+                continue
+            chunks.append(chunk)
+            total += len(chunk)
+            if total > 2_500_000:
+                return None
+        data = b"".join(chunks)
+        if len(data) < 2000:
+            return None
+        return raw_ct, base64.b64encode(data).decode("ascii")
+    except Exception:
+        return None
+
+
+def verify_and_match_images(
+    curated: dict[str, Any],
+    candidates: list[dict[str, Any]],
+    api_key: str = "",
+    gemini_endpoint: str = "",
+) -> None:
+    """
+    2-Stage Hybrid Image Verification:
+    Stage 1: Score & rank in-article images by URL filename + alt text.
+    Stage 2: Batch-verify hero Pick + roundup/uncertain images using Gemini Vision
+             (inspecting actual dial logo & watch design) in a single multimodal call.
+    """
+    by_url = {normalize_url(c["url"]): c for c in candidates}
+    items: list[tuple[bool, dict[str, Any]]] = []
+    if isinstance(curated.get("pick_of_the_day"), dict):
+        items.append((True, curated["pick_of_the_day"]))
+    for rel in curated.get("releases") or []:
+        if isinstance(rel, dict):
+            items.append((False, rel))
+
+    vision_tasks: list[dict[str, Any]] = []
+
+    for idx, (is_pick, item) in enumerate(items):
         src_url = item.get("source_url", "")
         cand = by_url.get(normalize_url(src_url))
         brand = item.get("brand", "")
         model = item.get("model", "")
+        is_roundup = bool(cand.get("is_roundup")) if cand else False
         brand_toks, model_toks = _extract_watch_tokens(brand, model)
 
         article_imgs: list[dict[str, str]] = (cand.get("article_images") if cand else None) or []
@@ -246,27 +300,164 @@ def verify_and_match_images(curated: dict[str, Any], candidates: list[dict[str, 
             if not is_valid_image_url(item.get("image_url", "")) and og_img:
                 item["image_url"] = og_img
 
+        # Build deduplicated candidate pool (article images + current image_url)
+        pool_map: dict[str, str] = {}
         cur_img = item.get("image_url", "")
-        cur_score = _score_image_for_watch(cur_img, "", brand_toks, model_toks) if cur_img else -1
-
-        # Search in-article images for a better brand/model match
-        best_url = ""
-        best_score = cur_score
+        if is_valid_image_url(cur_img):
+            pool_map[cur_img] = ""
         for img_entry in article_imgs:
-            sc = _score_image_for_watch(img_entry["url"], img_entry.get("alt", ""), brand_toks, model_toks)
-            if sc > best_score:
-                best_score = sc
-                best_url = img_entry["url"]
+            u = img_entry.get("url", "")
+            if is_valid_image_url(u) and u not in pool_map:
+                pool_map[u] = img_entry.get("alt", "")
 
-        if best_url and best_score >= 4 and best_score > cur_score:
-            print(f"[IMG-FIX] Matched accurate photo for {brand} {model} (score {cur_score} -> {best_score})")
-            item["image_url"] = best_url
-        elif cand and cand.get("is_roundup") and cur_score == 0:
-            # Roundup article hero photo doesn't match the selected watch at all -> don't show a wrong brand photo!
-            print(f"[IMG-WARN] Clearing mismatched roundup hero photo for {brand} {model}")
+        scored = sorted(
+            [
+                (
+                    _score_image_for_watch(u, alt, brand_toks, model_toks),
+                    u,
+                )
+                for u, alt in pool_map.items()
+            ],
+            key=lambda x: x[0],
+            reverse=True,
+        )
+
+        # Stage 1 immediate best filename match
+        if scored:
+            top_score, top_url = scored[0]
+            cur_score = _score_image_for_watch(cur_img, "", brand_toks, model_toks) if cur_img else -1
+            if top_score >= 4 and top_score > cur_score:
+                print(f"[IMG-STAGE1] Filename matched {brand} {model} (score {cur_score} -> {top_score})")
+                item["image_url"] = top_url
+            elif not is_valid_image_url(cur_img):
+                item["image_url"] = top_url
+
+        # Decide whether to send to Stage 2 Vision verification:
+        # Always verify Pick of the Day, any roundup item, or any item with weak filename score (< 4)
+        top_score_now = scored[0][0] if scored else 0
+        needs_vision = bool(api_key and gemini_endpoint) and (
+            is_pick or is_roundup or top_score_now < 4
+        )
+        if needs_vision and scored:
+            # Up to 3 top candidate images (include current image + highest-scored article images)
+            cand_urls: list[str] = []
+            for _, u in scored:
+                if u not in cand_urls:
+                    cand_urls.append(u)
+                if len(cand_urls) >= 3:
+                    break
+            vision_tasks.append(
+                {
+                    "watch_id": idx,
+                    "item": item,
+                    "brand": brand,
+                    "model": model,
+                    "is_roundup": is_roundup,
+                    "cand_urls": cand_urls,
+                }
+            )
+        elif is_roundup and top_score_now == 0:
+            print(f"[IMG-WARN] Clearing unmatched roundup hero photo for {brand} {model}")
             item["image_url"] = ""
-        elif not is_valid_image_url(cur_img) and article_imgs:
-            item["image_url"] = article_imgs[0]["url"]
+
+    if not vision_tasks:
+        return
+
+    # Stage 2: Concurrently download candidate images for Vision check
+    all_urls = list({u for task in vision_tasks for u in task["cand_urls"]})
+    downloaded: dict[str, tuple[str, str]] = {}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        fmap = {pool.submit(download_image_for_vision, u): u for u in all_urls}
+        for fut in as_completed(fmap):
+            u = fmap[fut]
+            res = fut.result()
+            if res:
+                downloaded[u] = res
+
+    parts: list[dict[str, Any]] = [
+        {
+            "text": (
+                "You are a watch photo verification expert. For each watch listed below, "
+                "inspect the provided candidate photo(s) carefully — check the dial brand logo, "
+                "case shape, bezel, numerals, and complications.\n"
+                "Choose the SINGLE best candidate code (e.g., '0A', '0B') that actually shows "
+                "that exact watch brand and model (single watch photo preferred over collage/podcast banners).\n"
+                "If NONE of the candidates show that brand/model (for example, the photo shows a different watch brand "
+                "like Hamilton when the target is Tudor, or it is a podcast/logo banner), return 'none'.\n"
+                "Return ONLY pure JSON matching this schema:\n"
+                '{"results": [{"watch_id": 0, "best_candidate": "0A" or "none", "reason": "short reason"}]}'
+            )
+        }
+    ]
+
+    code_to_url: dict[str, str] = {}
+    active_task_ids: set[int] = set()
+    for task in vision_tasks:
+        wid = task["watch_id"]
+        valid_cands = [u for u in task["cand_urls"] if u in downloaded]
+        if not valid_cands:
+            continue
+        active_task_ids.add(wid)
+        parts.append(
+            {
+                "text": (
+                    f"\n--- Watch #{wid}: Brand='{task['brand']}', Model='{task['model']}' "
+                    f"(from {'multi-watch roundup' if task['is_roundup'] else 'single-watch article'}) ---"
+                )
+            }
+        )
+        for c_idx, u in enumerate(valid_cands):
+            code = f"{wid}{chr(65 + c_idx)}"
+            code_to_url[code] = u
+            mime, b64 = downloaded[u]
+            parts.append({"text": f"Candidate {code}:"})
+            parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+
+    if not active_task_ids:
+        return
+
+    print(f"[INFO] Running Stage 2 Gemini Vision photo check for {len(active_task_ids)} watch(es) ({len(code_to_url)} image(s))...")
+    try:
+        resp = requests.post(
+            gemini_endpoint,
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+            json={
+                "contents": [{"parts": parts}],
+                "generationConfig": {
+                    "temperature": 0.1,
+                    "responseMimeType": "application/json",
+                },
+            },
+            timeout=60,
+        )
+        if not resp.ok:
+            print(f"[WARN] Vision verification HTTP {resp.status_code}: {resp.text[:200]}", file=sys.stderr)
+            return
+        vdata = resp.json()
+        vparts = vdata["candidates"][0]["content"]["parts"]
+        text_chunks = [p.get("text", "") for p in vparts if not p.get("thought") and p.get("text")]
+        vtext = ("".join(text_chunks) or vparts[-1].get("text", "")).strip()
+        vtext = re.sub(r"^```(?:json)?\s*", "", vtext)
+        vtext = re.sub(r"\s*```$", "", vtext)
+        parsed = json.loads(vtext)
+
+        task_by_id = {t["watch_id"]: t for t in vision_tasks}
+        for row in parsed.get("results", []):
+            wid = row.get("watch_id")
+            chosen = str(row.get("best_candidate", "")).strip()
+            reason = str(row.get("reason", "")).strip()
+            task = task_by_id.get(wid)
+            if not task:
+                continue
+            item = task["item"]
+            if chosen.lower() == "none":
+                print(f"[IMG-VISION] Rejected mismatched photo for {task['brand']} {task['model']}: {reason}")
+                item["image_url"] = ""
+            elif chosen in code_to_url:
+                item["image_url"] = code_to_url[chosen]
+                print(f"[IMG-VISION] Verified {task['brand']} {task['model']} -> {chosen} ({reason})")
+    except Exception as exc:
+        print(f"[WARN] Vision verification skipped due to error: {exc}", file=sys.stderr)
 
 
 def extract_image_url(entry: Any) -> str:
@@ -474,8 +665,8 @@ def build_gemini_prompt(
 1. 반드시 [수집된 기사 후보]에 실제로 존재하는 시계/기사만 사용하세요. 없는 모델이나 URL을 지어내지 마세요.
 2. 정통 파일럿 워치(Flieger Type A/B 등)는 신제품 목록과 오늘의 추천에서 제외하세요.
 3. 예산 1,000만 원 이하, 케이스 직경 41mm 이하(쿠션 케이스 등 특수·아이코닉 모델은 최대 43mm) 기준을 엄격히 적용하세요.
-   - **매우 중요 (사진-제품 일치)**: `'pick_of_the_day'`는 반드시 **단일 시계 전용 기사(`is_roundup: false`)** 중에서 고르세요! 여러 시계가 섞인 결산/모음 기사(`is_roundup: true`, 예: Best of 2026, Recap 등)에서 특정 모델 하나만 빼내면 대표 사진과 시계가 달라지므로 `pick_of_the_day`에는 절대 쓰지 마세요.
-   - `'releases'`에서도 가급적 단일 시계 신제품/리뷰 기사(`is_roundup: false`)를 우선 선별하세요. 부득이 `is_roundup: true` 기사를 쓸 경우 기사 대표 이미지에 실제로 나오는 메인 모델을 선택하세요.
+   - 단일 모델 기사든 모음/결산 기사든 상관없이, 독자 취향(익스플로러 감성, 실용적 비율, 완성도)과 예산·사이즈 기준에 가장 잘 맞고 실제 스펙이 확인되는 최고의 시계 1개를 자유롭게 `'pick_of_the_day'`로 선정하세요. (단, 팟캐스트 예고 글처럼 시계 자체 리뷰가 없는 잡담 기사는 피하세요.)
+   - `'releases'` 역시 단일 신제품 기사와 모음 기사 속 숨은 보석 모델을 폭넓게 아울러 선별하세요. (사진 매칭은 후속 비전 검증 단계에서 자동으로 정밀 매칭됩니다.)
 4. 'releases'에는 총 4~7개 모델을 선별하되, **마이크로브랜드(`is_microbrand: true`)가 최소 2개 이상** 포함되도록 균형을 맞추세요.
 5. `pick_of_the_day`에 선정된 모델은 `releases` 목록에 중복으로 넣지 마세요.
 6. **문체 규칙 (중요!)**:
@@ -581,7 +772,7 @@ def discover_available_flash_models(api_key: str) -> list[str]:
     return ranked
 
 
-def call_gemini(prompt: str, api_key: str, preferred_model: str | None = None) -> dict[str, Any]:
+def call_gemini(prompt: str, api_key: str, preferred_model: str | None = None) -> tuple[dict[str, Any], str]:
     discovered = discover_available_flash_models(api_key)
     models: list[str] = []
     for m in ([preferred_model] if preferred_model else []) + discovered + DEFAULT_MODELS:
@@ -627,7 +818,7 @@ def call_gemini(prompt: str, api_key: str, preferred_model: str | None = None) -
                 text = ("".join(text_chunks) or parts[-1].get("text", "")).strip()
                 text = re.sub(r"^```(?:json)?\s*", "", text)
                 text = re.sub(r"\s*```$", "", text)
-                return json.loads(text)
+                return json.loads(text), endpoint
             except Exception as exc:
                 last_error = f"{provider_name} {model} error: {exc}"
                 print(f"[WARN] {last_error}", file=sys.stderr)
@@ -852,6 +1043,8 @@ def main() -> int:
     if not args.sample_without_llm:
         enrich_candidates_with_article_specs(candidates, max_fetch=24)
 
+    api_key = ""
+    gemini_endpoint = ""
     if args.sample_without_llm:
         curated = build_offline_sample(today_kst, candidates)
     else:
@@ -865,9 +1058,9 @@ def main() -> int:
             return 1
         preferred_model = os.environ.get("GEMINI_MODEL", "").strip() or None
         prompt = build_gemini_prompt(today_kst, preferences_text, recent_picks, candidates)
-        curated = call_gemini(prompt, api_key, preferred_model=preferred_model)
+        curated, gemini_endpoint = call_gemini(prompt, api_key, preferred_model=preferred_model)
 
-    verify_and_match_images(curated, candidates)
+    verify_and_match_images(curated, candidates, api_key=api_key, gemini_endpoint=gemini_endpoint)
 
     date_str = today_kst.strftime("%Y-%m-%d")
     real_issues = [i for i in index_data.get("issues", []) if not i.get("is_sample")]
