@@ -2,8 +2,10 @@ name: Daily Watch Brief
 
 on:
   schedule:
-    # Sun-Thu 22:45 UTC = Mon-Fri 07:45 KST (arrives fresh before 08:00 KST)
-    - cron: "45 22 * * 0-4"
+    # Sun-Thu 22:17 UTC = Mon-Fri 07:17 KST (off-peak minute to avoid GitHub cron drops)
+    - cron: "17 22 * * 0-4"
+    # Sun-Thu 23:13 UTC = Mon-Fri 08:13 KST (backup retry; skips automatically if today's issue exists)
+    - cron: "13 23 * * 0-4"
   workflow_dispatch:
     inputs:
       lookback_hours:
@@ -21,16 +23,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check if today's issue already exists (scheduled runs only)
+        id: check_existing
+        run: |
+          DATE_KST=$(TZ=Asia/Seoul date +"%Y-%m-%d")
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -f "docs/data/issues/${DATE_KST}.json" ]; then
+            echo "Issue for ${DATE_KST} already published. Skipping backup run."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Python
+        if: steps.check_existing.outputs.skip != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: "pip"
 
       - name: Install dependencies
+        if: steps.check_existing.outputs.skip != 'true'
         run: pip install -r requirements.txt
 
       - name: Fetch RSS & curate daily watch brief
+        if: steps.check_existing.outputs.skip != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
@@ -42,6 +58,7 @@ jobs:
           fi
 
       - name: Commit and push updated archive
+        if: steps.check_existing.outputs.skip != 'true'
         run: |
           git config user.name "watch-brief-bot"
           git config user.email "watch-brief-bot@users.noreply.github.com"
