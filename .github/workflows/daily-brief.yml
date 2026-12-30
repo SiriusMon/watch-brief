@@ -69,4 +69,5 @@ jobs:
           fi
           DATE_KST=$(TZ=Asia/Seoul date +"%Y-%m-%d")
           git commit -m "chore: publish watch brief for ${DATE_KST}"
+          git pull --rebase origin main
           git push
