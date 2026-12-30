@@ -1,0 +1,111 @@
+{
+  "date": "2026-12-30",
+  "day_of_week_ko": "수요일",
+  "edition_number": 2,
+  "generated_at_kst": "2026-12-30 09:46 KST",
+  "fetched_sources_count": 11,
+  "candidate_articles_count": 21,
+  "is_sample": false,
+  "headline": "연말 결산 속 돋보이는 툴워치와 인디 피스",
+  "editorial_note": "주요 매체들의 연말 총결산 기사 속에서 실용적인 필드워치와 개성 넘치는 인디펜던트 모델들이 눈에 띕니다. 과장된 스펙 경쟁보다는 실착 만족도와 단정한 비율을 갖춘 모델들을 선별했습니다.",
+  "pick_of_the_day": {
+    "brand": "벤러스 (Benrus)",
+    "model": "DTU-2A/P",
+    "is_microbrand": false,
+    "genre": "밀리터리",
+    "price_original": "$990",
+    "price_krw_est": "약 139만 원",
+    "case_size": "34mm · L2L 미공개",
+    "movement": "기계식 무브먼트 (상세 미공개)",
+    "water_resistance": "100m",
+    "why_picked": "34mm의 군더더기 없는 오리지널 군용 규격 비율에 사파이어 크리스탈과 100m 방수를 더해 일상용 툴워치로의 완성도를 갖췄습니다. 익스플로러 특유의 단정함과 내구성을 합리적인 가격대의 빈티지 밀스펙 디자인으로 즐길 수 있습니다.",
+    "pros": [
+      "손목에 감기는 34mm 스틸 케이스와 사파이어 글래스, 100m 방수의 탄탄한 실용 스펙",
+      "미군 납품 역사를 계승한 군더더기 없는 다이얼 디자인과 높은 시인성"
+    ],
+    "cons": [
+      "동급 가격대의 오토매틱 시계 대비 다소 아쉬운 파워리저브 수치",
+      "손목 둘레에 따라 34mm 직경이 다소 작게 느껴질 수 있음"
+    ],
+    "image_url": "https://twobrokewatchsnobs.com/wp-content/uploads/2026/08/Benrus-DTU-2A-P-Field-Watch-02.jpg",
+    "source_name": "Two Broke Watch Snobs",
+    "source_url": "https://twobrokewatchsnobs.com/hands-on-field-watch-price-test/"
+  },
+  "releases": [
+    {
+      "brand": "오츠카 로텍 (Otsuka Lotec)",
+      "model": "No.8",
+      "is_microbrand": true,
+      "genre": "드레스",
+      "price_original": "미공개",
+      "price_krw_est": "미공개",
+      "case_size": "31mm (가로) · 두께 10.8mm",
+      "movement": "Miyota 오토매틱 기반 독자 모듈",
+      "summary_ko": "정밀 계측기에서 영감을 얻은 직사각형 케이스에 점핑 아워와 레트로그레이드 미닛 메커니즘을 결합했습니다. 전면에 노출된 플라이휠이 정각마다 분침을 0으로 복귀시키는 기계적 디테일이 돋보입니다.",
+      "highlight": "계측기 감성의 레트로그레이드 인디 워치",
+      "image_url": "https://monochrome-watches.com/app/uploads/2026/04/otsuka-lotec-no-8-jumping-hour-and-retrograde-minute-indie-japan-review-7.jpg",
+      "source_name": "Monochrome Watches",
+      "source_url": "https://monochrome-watches.com/the-best-watches-from-independent-watchmakers-in-2026/"
+    },
+    {
+      "brand": "르듀네 (Rdunae)",
+      "model": "RA02",
+      "is_microbrand": true,
+      "genre": "밀리터리",
+      "price_original": "$50",
+      "price_krw_est": "약 7만 원",
+      "case_size": "미공개",
+      "movement": "미공개",
+      "summary_ko": "1970년대 영국 공군에 지급되었던 sterile 다이얼의 6BB 내비게이터를 복각한 초가성비 모델입니다. 스테인리스 스틸 케이스와 50m 방수 성능을 갖춰 빈티지 밀리터리 툴워치 형태를 부담 없이 경험할 수 있습니다.",
+      "highlight": "영국 공군 내비게이터의 50달러대 복각",
+      "image_url": "https://twobrokewatchsnobs.com/wp-content/uploads/2026/01/Rdunae-Military-Field-Watch-RA02-01-1024x768.jpg",
+      "source_name": "Two Broke Watch Snobs",
+      "source_url": "https://twobrokewatchsnobs.com/hands-on-field-watch-price-test/"
+    },
+    {
+      "brand": "마라톤 (Marathon)",
+      "model": "제너럴 퍼포스 메카니컬 34mm (GPM)",
+      "is_microbrand": false,
+      "genre": "밀리터리",
+      "price_original": "약 $500",
+      "price_krw_est": "약 70만 원",
+      "case_size": "34mm",
+      "movement": "오토매틱 무브먼트 (상세 미공개)",
+      "summary_ko": "현대 군용 규격과 NATO 재고 번호(NSN)가 케이스백에 각인된 실전용 필드워치입니다. 세이지 그린 컬러의 레진 케이스에 트리튬 튜브 인덱스를 얹어 어두운 환경에서도 즉각적인 시인성을 보장합니다.",
+      "highlight": "트리튬 튜브와 NSN 각인의 실전 툴워치",
+      "image_url": "https://twobrokewatchsnobs.com/wp-content/uploads/2025/10/Marathon-General-Purpose-Mechanical-08-1024x576.jpg",
+      "source_name": "Two Broke Watch Snobs",
+      "source_url": "https://twobrokewatchsnobs.com/hands-on-field-watch-price-test/"
+    },
+    {
+      "brand": "태그호이어 (TAG Heuer)",
+      "model": "아쿠아레이서 프로페셔널 300 ‘선다우너 II’",
+      "is_microbrand": false,
+      "genre": "다이버",
+      "price_original": "$5,100",
+      "price_krw_est": "약 714만 원",
+      "case_size": "42mm · L2L 48mm",
+      "movement": "Caliber TH31-01 오토매틱 (COSC)",
+      "summary_ko": "샌드블라스트 2등급 티타늄 케이스에 5N 로즈 골드 디테일을 가미한 450피스 한정판 다이버입니다. 80시간 파워리저브의 COSC 인증 무브먼트와 미세조정 버클 러버 스트랩으로 실용성을 높였습니다.",
+      "highlight": "경량 티타늄과 80시간 파워리저브 다이버",
+      "image_url": "https://timeandtidewatches.com/wp-content/uploads/2026/10/tag-heuer-aquaracer-professional-300-time-tide-sundowner-ii-5.webp",
+      "source_name": "Time+Tide Watches",
+      "source_url": "https://timeandtidewatches.com/7-of-the-best-2026-watches-priced-between-us5000-us10000-lists/"
+    },
+    {
+      "brand": "튜더 (Tudor)",
+      "model": "펠라고스 FXD GMT (Pelagos FXD GMT)",
+      "is_microbrand": false,
+      "genre": "GMT",
+      "price_original": "미공개",
+      "price_krw_est": "미공개",
+      "case_size": "미공개",
+      "movement": "오토매틱 무브먼트 (상세 미공개)",
+      "summary_ko": "고정식 스트랩 바 구조의 새틴 브러시드 티타늄 케이스와 패브릭 스트랩을 조합한 전문 툴워치입니다. 24시간 양방향 회전 베젤을 탑재해 3개 시간대를 직관적으로 확인할 수 있도록 설계되었습니다.",
+      "highlight": "고정식 러그와 브러시드 티타늄 툴 GMT",
+      "image_url": "https://timeandtidewatches.com/wp-content/uploads/2026/02/wrist-check-pod-3-watch-throw-down-7.jpeg",
+      "source_name": "Time+Tide Watches",
+      "source_url": "https://timeandtidewatches.com/andrews-most-worn-watches-2026/"
+    }
+  ]
+}

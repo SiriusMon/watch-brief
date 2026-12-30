@@ -1,6 +1,19 @@
 {
   "issues": [
     {
+      "date": "2026-12-30",
+      "day_of_week_ko": "수요일",
+      "edition_number": 2,
+      "headline": "연말 결산 속 돋보이는 툴워치와 인디 피스",
+      "pick_title": "벤러스 (Benrus) DTU-2A/P",
+      "pick_genre": "밀리터리",
+      "pick_price_krw": "약 139만 원",
+      "pick_image_url": "https://twobrokewatchsnobs.com/wp-content/uploads/2026/08/Benrus-DTU-2A-P-Field-Watch-02.jpg",
+      "release_count": 5,
+      "microbrand_count": 2,
+      "is_sample": false
+    },
+    {
       "date": "2026-12-29",
       "day_of_week_ko": "화요일",
       "edition_number": 1,
@@ -15,6 +28,23 @@
     }
   ],
   "picks": [
+    {
+      "date": "2026-12-30",
+      "day_of_week_ko": "수요일",
+      "brand": "벤러스 (Benrus)",
+      "model": "DTU-2A/P",
+      "is_microbrand": false,
+      "genre": "밀리터리",
+      "price_original": "$990",
+      "price_krw_est": "약 139만 원",
+      "case_size": "34mm · L2L 미공개",
+      "movement": "기계식 무브먼트 (상세 미공개)",
+      "why_picked": "34mm의 군더더기 없는 오리지널 군용 규격 비율에 사파이어 크리스탈과 100m 방수를 더해 일상용 툴워치로의 완성도를 갖췄습니다. 익스플로러 특유의 단정함과 내구성을 합리적인 가격대의 빈티지 밀스펙 디자인으로 즐길 수 있습니다.",
+      "image_url": "https://twobrokewatchsnobs.com/wp-content/uploads/2026/08/Benrus-DTU-2A-P-Field-Watch-02.jpg",
+      "source_name": "Two Broke Watch Snobs",
+      "source_url": "https://twobrokewatchsnobs.com/hands-on-field-watch-price-test/",
+      "is_sample": false
+    },
     {
       "date": "2026-12-29",
       "day_of_week_ko": "화요일",
@@ -33,5 +63,5 @@
       "is_sample": false
     }
   ],
-  "updated_at_kst": "2026-12-29 10:10 KST"
+  "updated_at_kst": "2026-12-30 09:46 KST"
 }
