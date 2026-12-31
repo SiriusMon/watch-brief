@@ -1,6 +1,19 @@
 {
   "issues": [
     {
+      "date": "2026-12-31",
+      "day_of_week_ko": "목요일",
+      "edition_number": 3,
+      "headline": "실속 챙긴 연말 신작과 복각 모델",
+      "pick_title": "티쏘 (Tissot) 비소데이트 리뉴얼 (Visodate 2026)",
+      "pick_genre": "드레스",
+      "pick_price_krw": "약 119만~131만 원",
+      "pick_image_url": "https://monochrome-watches.com/app/uploads/2026/03/2026-Tissot-Visodate-Collection-Redesigned-Powermatic-80-review-2.jpg",
+      "release_count": 5,
+      "microbrand_count": 2,
+      "is_sample": false
+    },
+    {
       "date": "2026-12-30",
       "day_of_week_ko": "수요일",
       "edition_number": 2,
@@ -28,6 +41,23 @@
     }
   ],
   "picks": [
+    {
+      "date": "2026-12-31",
+      "day_of_week_ko": "목요일",
+      "brand": "티쏘 (Tissot)",
+      "model": "비소데이트 리뉴얼 (Visodate 2026)",
+      "is_microbrand": false,
+      "genre": "드레스",
+      "price_original": "€795 (가죽) / €875 (브레이슬릿)",
+      "price_krw_est": "약 119만~131만 원",
+      "case_size": "39mm · 두께 10.45mm",
+      "movement": "오토매틱",
+      "why_picked": "1954년 시작된 유서 깊은 라인업을 39mm 직경과 10.45mm 두께로 정돈해 매일 차기 좋은 이상적인 비율을 맞췄습니다. 화려한 기교 없이 빈티지 원형의 단정함을 유지하면서 100만 원대 초반에 스틸 브레이슬릿 구성까지 갖춰 데일리 워치로 균형감이 뛰어납니다.",
+      "image_url": "https://monochrome-watches.com/app/uploads/2026/03/2026-Tissot-Visodate-Collection-Redesigned-Powermatic-80-review-2.jpg",
+      "source_name": "Monochrome Watches",
+      "source_url": "https://monochrome-watches.com/best-accessible-watches-2026-citizen-seconde-seconde-tissot-maen-swatch-audemars-piguet-earthen-studio-underdog-recap-monochrome-watches/",
+      "is_sample": false
+    },
     {
       "date": "2026-12-30",
       "day_of_week_ko": "수요일",
@@ -63,5 +93,5 @@
       "is_sample": false
     }
   ],
-  "updated_at_kst": "2026-12-30 09:46 KST"
+  "updated_at_kst": "2026-12-31 09:12 KST"
 }
