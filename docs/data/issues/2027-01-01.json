@@ -1,0 +1,111 @@
+{
+  "date": "2027-01-01",
+  "day_of_week_ko": "금요일",
+  "edition_number": 4,
+  "generated_at_kst": "2027-01-01 11:43 KST",
+  "fetched_sources_count": 10,
+  "candidate_articles_count": 28,
+  "is_sample": false,
+  "headline": "케이스 다운사이징과 실용 툴워치의 귀환",
+  "editorial_note": "연말 결산 흐름 속에서 케이스 직경과 두께를 줄여 실착감을 개선한 실용 모델들이 두드러집니다. 합리적인 가격대의 마이크로브랜드와 메이저 브랜드의 기본기 강화가 눈에 띕니다.",
+  "pick_of_the_day": {
+    "brand": "Vaer",
+    "model": "Apocalypse",
+    "is_microbrand": true,
+    "genre": "툴/필드",
+    "price_original": "$429",
+    "price_krw_est": "약 60만 원",
+    "case_size": "미공개",
+    "movement": "Swiss Quartz GMT",
+    "water_resistance": "150m",
+    "why_picked": "영화 <지옥의 묵시록>에서 베젤을 분리한 빈티지 롤렉스 GMT의 거친 툴워치 조형미를 래디얼 브러시드 고정 스틸 베젤로 깔끔하게 재해석했습니다. 150m 방수 성능과 실용적인 스위스 쿼츠 GMT 무브먼트를 조합해 익스플로러 특유의 단정함과 필드워치 감성을 합리적인 가격대로 충족합니다.",
+    "pros": [
+      "회전 베젤을 덜어내 익스플로러를 연상시키는 담백한 고정 스틸 베젤 실루엣",
+      "150m 방수와 쿼츠 GMT 기반의 높은 일상 실용성"
+    ],
+    "cons": [
+      "기계식이 아닌 쿼츠 무브먼트 탑재",
+      "기사 본문 내 케이스 직경 및 두께 수치 미공개"
+    ],
+    "image_url": "https://i0.wp.com/www.thetimebum.com/wp-content/uploads/2026/12/G2-Apocalypse-8_79811681-fd89-4c09-8154-ad709a14ca86.webp?resize=1200%2C1200&ssl=1",
+    "source_name": "The Time Bum",
+    "source_url": "https://www.thetimebum.com/2026/12/microbrand-watch-of-the-year-2026.html?utm_source=rss&utm_medium=rss&utm_campaign=microbrand-watch-of-the-year-2026"
+  },
+  "releases": [
+    {
+      "brand": "Casio",
+      "model": "Edifice EFK-110D",
+      "is_microbrand": false,
+      "genre": "스포츠스틸",
+      "price_original": "미공개",
+      "price_krw_est": "미공개",
+      "case_size": "38mm · L2L 43mm",
+      "movement": "오토매틱",
+      "summary_ko": "기존 모델 대비 직경을 38mm, 두께를 11.8mm로 줄이고 러그투러그를 43mm로 다듬어 손목 밀착감을 대폭 개선했습니다. 사파이어 크리스탈과 100m 방수를 유지한 채 통합형 브레이슬릿 구조를 더 컴팩트하게 정돈했습니다.",
+      "highlight": "38mm 직경과 43mm L2L 다운사이징",
+      "image_url": "https://twobrokewatchsnobs.com/wp-content/uploads/2026/04/Casio-Edifice-EFK-110D-01.jpeg",
+      "source_name": "Two Broke Watch Snobs",
+      "source_url": "https://twobrokewatchsnobs.com/new-affordable-watch-upgrades-2026/"
+    },
+    {
+      "brand": "Baltic",
+      "model": "Heures du Monde",
+      "is_microbrand": true,
+      "genre": "GMT",
+      "price_original": "미공개",
+      "price_krw_est": "미공개",
+      "case_size": "36mm",
+      "movement": "미공개",
+      "summary_ko": "자칫 산만해지기 쉬운 월드타이머 다이얼을 36mm의 작은 스틸 케이스 안에 단정하게 압축했습니다. 100m 방수와 세라믹 베젤 인서트, 소달라이트 및 호안석 등 천연석 다이얼을 결합해 실용적인 여행용 툴워치로 완성했습니다.",
+      "highlight": "36mm 케이스에 담긴 천연석 월드타이머",
+      "image_url": "https://timeandtidewatches.com/wp-content/uploads/2026/03/baltic-heures-du-monde-3.jpg",
+      "source_name": "Time+Tide Watches",
+      "source_url": "https://timeandtidewatches.com/best-microbrand-watch-releases-2026/"
+    },
+    {
+      "brand": "Hamilton",
+      "model": "Jazzmaster",
+      "is_microbrand": false,
+      "genre": "드레스",
+      "price_original": "$675",
+      "price_krw_est": "약 95만 원",
+      "case_size": "미공개",
+      "movement": "80시간 파워리저브 오토매틱",
+      "summary_ko": "케이스 두께를 슬림하게 개선하고 다이얼 완성도를 높이면서 시작 가격을 675달러 수준으로 조정했습니다. 케이스 곡선과 자연스럽게 이어지는 스틸 브레이슬릿 옵션(추가 50달러)과 20mm 표준 러그 폭을 지원합니다.",
+      "highlight": "슬림해진 케이스와 80시간 파워리저브",
+      "image_url": "https://twobrokewatchsnobs.com/wp-content/uploads/2026/12/Hamilton-Jazzmaster-Auto-H32435130-Front-View-edited.webp",
+      "source_name": "Two Broke Watch Snobs",
+      "source_url": "https://twobrokewatchsnobs.com/new-affordable-watch-upgrades-2026/"
+    },
+    {
+      "brand": "Baltic",
+      "model": "Stepgraph",
+      "is_microbrand": true,
+      "genre": "크로노그래프",
+      "price_original": "미공개",
+      "price_krw_est": "미공개",
+      "case_size": "37mm",
+      "movement": "핸드와운드 크로노그래프",
+      "summary_ko": "입체적인 레이어 구조가 돋보이는 37mm 스텝 케이스에 클래식 섹터 다이얼을 얹은 수동 크로노그래프입니다. 과거 빈티지 스톱워치의 황금기 비례감을 계승하면서 섬세한 야광 배치로 가독성을 챙겼습니다.",
+      "highlight": "37mm 스텝 케이스와 수동 섹터 크로노",
+      "image_url": "https://monochrome-watches.com/app/uploads/2026/12/Baltic-Stepgraph-Pebble-Collection-Stone-dial-37mm-Chronographs-hand-wound-Sellita-review-7.jpg",
+      "source_name": "Monochrome Watches",
+      "source_url": "https://monochrome-watches.com/recap-best-vintage-inspired-watches-of-2026/"
+    },
+    {
+      "brand": "Citizen",
+      "model": "Promaster Diver Solar",
+      "is_microbrand": false,
+      "genre": "다이버",
+      "price_original": "$450",
+      "price_krw_est": "약 63만 원",
+      "case_size": "미공개",
+      "movement": "Solar Quartz",
+      "summary_ko": "완충 시 최대 1년 동안 연속 구동되는 고효율 솔라 무브먼트를 탑재해 유지관리의 번거로움을 덜었습니다. 450달러의 합리적인 가격대에서 매일 부담 없이 착용 가능한 내구형 툴 다이버의 정석을 보여줍니다.",
+      "highlight": "완충 시 1년 구동 솔라 다이버",
+      "image_url": "https://twobrokewatchsnobs.com/wp-content/uploads/2026/12/Citizen-Promaster-Diver-BN026500A-BN026607E-BN026704L-BN026801E-04-edited.jpg",
+      "source_name": "Two Broke Watch Snobs",
+      "source_url": "https://twobrokewatchsnobs.com/new-affordable-watch-upgrades-2026/"
+    }
+  ]
+}
